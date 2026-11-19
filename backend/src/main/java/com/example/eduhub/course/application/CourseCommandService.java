@@ -5,7 +5,9 @@ import com.example.eduhub.course.domain.Course;
 import com.example.eduhub.course.domain.CourseRepository;
 import com.example.eduhub.course.domain.CourseSession;
 import com.example.eduhub.course.domain.CourseSessionRepository;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -55,9 +57,13 @@ public class CourseCommandService {
   public CourseDetailResponse closeCourse(Long courseId) {
     Course course = findCourse(courseId);
     course.close();
+    // 신청 경로와 같은 회차 행 락 (NFR-01, FR-04). id 오름차순으로 잠근다.
     List<CourseSession> sessions =
-        courseSessionRepository.findByCourseIdOrderByStartDateAsc(courseId);
+        new ArrayList<>(courseSessionRepository.findByCourseIdForUpdate(courseId));
     sessions.forEach(CourseSession::close);
+    // 응답은 기존처럼 시작일 순(같으면 id 순)으로 유지한다.
+    sessions.sort(
+        Comparator.comparing(CourseSession::getStartDate).thenComparing(CourseSession::getId));
     return CourseDetailResponse.of(course, toResponses(sessions));
   }
 
@@ -92,9 +98,10 @@ public class CourseCommandService {
         .orElseThrow(() -> new NotFoundException("과정을 찾을 수 없습니다. id=" + courseId));
   }
 
+  /** 회차 행을 비관적 락으로 조회한다 (NFR-01, FR-04). */
   private CourseSession findSession(Long sessionId) {
     return courseSessionRepository
-        .findById(sessionId)
+        .findByIdForUpdate(sessionId)
         .orElseThrow(() -> new NotFoundException("회차를 찾을 수 없습니다. id=" + sessionId));
   }
 

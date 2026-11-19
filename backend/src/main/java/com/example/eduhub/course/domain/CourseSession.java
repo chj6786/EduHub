@@ -36,6 +36,9 @@ public class CourseSession {
   @Column(nullable = false)
   private int capacity;
 
+  @Column(name = "confirmed_count", nullable = false)
+  private int confirmedCount;
+
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 20)
   private CourseSessionStatus status;
@@ -50,18 +53,45 @@ public class CourseSession {
     this.status = CourseSessionStatus.OPEN;
   }
 
-  /**
-   * 일정·장소·정원을 바꾼다. 종료된 회차는 바꿀 수 없다 (FR-03).
-   *
-   * <p>TODO(FR-04): 수강 신청이 생기면 정원을 확정 인원보다 작게 줄이지 못하게 막는다.
-   */
+  /** 일정·장소·정원을 바꾼다. 종료된 회차는 바꿀 수 없고, 정원은 확정 인원보다 작게 줄일 수 없다 (FR-03, FR-04). */
   public void update(LocalDate startDate, String place, int capacity) {
     if (status == CourseSessionStatus.CLOSED) {
       throw new ConflictException("SESSION_CLOSED", "종료된 회차입니다. id=" + id);
     }
+    if (capacity < confirmedCount) {
+      throw new ConflictException(
+          "CAPACITY_BELOW_CONFIRMED",
+          "정원을 확정 인원(" + confirmedCount + "명)보다 작게 줄일 수 없습니다. id=" + id);
+    }
     this.startDate = startDate;
     this.place = place;
     this.capacity = capacity;
+  }
+
+  /** 신청 가능한 회차인지 확인한다. 종료됐거나 시작일이 오늘 이전·당일이면 막는다 (FR-04, D-07). */
+  public void ensureEnrollable(LocalDate today) {
+    if (status == CourseSessionStatus.CLOSED) {
+      throw new ConflictException("SESSION_CLOSED", "종료된 회차입니다. id=" + id);
+    }
+    if (!startDate.isAfter(today)) {
+      throw new ConflictException("SESSION_STARTED", "이미 시작했거나 오늘 시작하는 회차입니다. id=" + id);
+    }
+  }
+
+  /** 확정 인원을 1 늘린다. 정원이 찼으면 막는다. 회차 행 락 안에서만 호출한다 (FR-04, NFR-01). */
+  public void increaseConfirmed() {
+    if (confirmedCount >= capacity) {
+      throw new ConflictException("SESSION_FULL", "정원이 찼습니다. id=" + id);
+    }
+    this.confirmedCount++;
+  }
+
+  public int getRemainingSeats() {
+    return capacity - confirmedCount;
+  }
+
+  public int getConfirmedCount() {
+    return confirmedCount;
   }
 
   /** 회차를 종료한다. 이미 종료됐으면 아무것도 하지 않는다 (FR-03). */

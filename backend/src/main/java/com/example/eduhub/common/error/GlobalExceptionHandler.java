@@ -2,9 +2,12 @@ package com.example.eduhub.common.error;
 
 import java.util.List;
 import java.util.stream.Collectors;
+import javax.validation.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -49,5 +52,26 @@ public class GlobalExceptionHandler {
   @ResponseStatus(HttpStatus.BAD_REQUEST)
   public ErrorResponse handleTypeMismatch(MethodArgumentTypeMismatchException e) {
     return new ErrorResponse("INVALID_REQUEST", "잘못된 요청 값입니다: " + e.getName());
+  }
+
+  /** FR-04: 유니크 제약 등 DB 무결성 위반. SQL·제약 이름은 노출하지 않는다. */
+  @ExceptionHandler(DataIntegrityViolationException.class)
+  @ResponseStatus(HttpStatus.CONFLICT)
+  public ErrorResponse handleDataIntegrity(DataIntegrityViolationException e) {
+    return new ErrorResponse("DATA_CONFLICT", "요청을 처리할 수 없습니다. 이미 처리되었거나 충돌한 요청입니다.");
+  }
+
+  /** FR-04: 필수 요청 헤더 누락. 헤더 이름만 알려 준다. */
+  @ExceptionHandler(MissingRequestHeaderException.class)
+  @ResponseStatus(HttpStatus.BAD_REQUEST)
+  public ErrorResponse handleMissingHeader(MissingRequestHeaderException e) {
+    return new ErrorResponse("INVALID_REQUEST", "필수 헤더가 없습니다: " + e.getHeaderName());
+  }
+
+  /** FR-04: @Validated 컨트롤러의 파라미터 검증 실패(@Positive 등). */
+  @ExceptionHandler(ConstraintViolationException.class)
+  @ResponseStatus(HttpStatus.BAD_REQUEST)
+  public ErrorResponse handleConstraintViolation(ConstraintViolationException e) {
+    return new ErrorResponse("INVALID_REQUEST", "잘못된 요청 값입니다.");
   }
 }
