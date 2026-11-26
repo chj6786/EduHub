@@ -155,6 +155,66 @@ class CourseCommandServiceTest {
         .isEqualTo("SESSION_CLOSED");
   }
 
+  // FR-04, NFR-01: 단일 스레드 테스트라 락 자체는 검증하지 않는다. 동시성 검증은 T8에서 한다.
+  @Test
+  void updateSession_capacityBelowConfirmed_throwsConflict() {
+    CourseSession session = persistSession(persistCourse(), DAY);
+    session.increaseConfirmed();
+    session.increaseConfirmed();
+    flushAndClear();
+
+    assertThatThrownBy(
+            () -> service.updateSession(session.getId(), new SessionRequest(DAY, "A동", 1)))
+        .isInstanceOf(ConflictException.class)
+        .extracting("code")
+        .isEqualTo("CAPACITY_BELOW_CONFIRMED");
+  }
+
+  // FR-04, NFR-01: 락 자체는 검증하지 않는다(동시성은 T8).
+  @Test
+  void updateSession_remainingSeatsReflectsConfirmed() {
+    CourseSession session = persistSession(persistCourse(), DAY);
+    session.increaseConfirmed();
+    session.increaseConfirmed();
+    flushAndClear();
+
+    SessionResponse updated =
+        service.updateSession(session.getId(), new SessionRequest(DAY, "A동", 10));
+
+    assertThat(updated.getCapacity()).isEqualTo(10);
+    assertThat(updated.getRemainingSeats()).isEqualTo(8);
+  }
+
+  // FR-04, NFR-01: 락 자체는 검증하지 않는다(동시성은 T8).
+  @Test
+  void closeCourse_remainingSeatsReflectsConfirmed() {
+    Course course = persistCourse();
+    CourseSession session = persistSession(course, DAY);
+    session.increaseConfirmed();
+    flushAndClear();
+
+    CourseDetailResponse closed = service.closeCourse(course.getId());
+
+    assertThat(closed.getSessions()).hasSize(1);
+    assertThat(closed.getSessions().get(0).getRemainingSeats()).isEqualTo(29);
+  }
+
+  // FR-04: id 오름차순으로 잠가도 응답은 시작일 순(같으면 id 순)이어야 한다.
+  @Test
+  void closeCourse_responseSortedByStartDateThenId() {
+    Course course = persistCourse();
+    CourseSession late = persistSession(course, DAY.plusDays(14));
+    CourseSession sameDayFirst = persistSession(course, DAY);
+    CourseSession sameDaySecond = persistSession(course, DAY);
+    flushAndClear();
+
+    CourseDetailResponse closed = service.closeCourse(course.getId());
+
+    assertThat(closed.getSessions())
+        .extracting(SessionResponse::getId)
+        .containsExactly(sameDayFirst.getId(), sameDaySecond.getId(), late.getId());
+  }
+
   @Test
   void closeSession_unknownId_throwsNotFound() {
     assertThatThrownBy(() -> service.closeSession(-1L)).isInstanceOf(NotFoundException.class);
