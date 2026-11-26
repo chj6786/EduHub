@@ -44,4 +44,32 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
   /** 같은 회차에 해당 직원의 신청이 주어진 상태로 있는지 확인한다 (FR-04 중복 신청 방지). */
   boolean existsBySessionIdAndEmployeeIdAndStatusIn(
       Long sessionId, Long employeeId, Collection<EnrollmentStatus> statuses);
+
+  /**
+   * 내 신청 내역을 최신순으로 한 번에 조회한다. 대기 순번은 내가 대기 중인 회차만 윈도 함수로 계산한다 (FR-07, D-15, D-16). status가 null이면
+   * 전체이며, null 파라미터 타입 추론을 위해 CAST한다.
+   */
+  @Query(
+      nativeQuery = true,
+      value =
+          "SELECT e.id AS enrollmentId, s.id AS sessionId, c.title AS courseTitle,"
+              + " s.start_date AS sessionStartDate, s.place AS sessionPlace,"
+              + " e.status AS status, w.waiting_number AS waitingNumber,"
+              + " e.created_at AS enrolledAt"
+              + " FROM enrollment e"
+              + " JOIN course_session s ON s.id = e.session_id"
+              + " JOIN course c ON c.id = s.course_id"
+              + " LEFT JOIN ("
+              + "   SELECT id, ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY created_at, id)"
+              + "          AS waiting_number"
+              + "   FROM enrollment"
+              + "   WHERE status = 'WAITING'"
+              + "     AND session_id IN (SELECT session_id FROM enrollment"
+              + "                        WHERE employee_id = :employeeId AND status = 'WAITING')"
+              + " ) w ON w.id = e.id"
+              + " WHERE e.employee_id = :employeeId"
+              + "   AND (CAST(:status AS VARCHAR) IS NULL OR e.status = CAST(:status AS VARCHAR))"
+              + " ORDER BY e.created_at DESC, e.id DESC")
+  List<MyEnrollmentRow> findMyEnrollments(
+      @Param("employeeId") Long employeeId, @Param("status") String status);
 }

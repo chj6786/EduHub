@@ -4,6 +4,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -15,8 +16,13 @@ import com.example.eduhub.common.error.NotFoundException;
 import com.example.eduhub.common.error.SecurityErrorHandlers;
 import com.example.eduhub.enrollment.application.EnrollmentCommandService;
 import com.example.eduhub.enrollment.application.EnrollmentResponse;
+import com.example.eduhub.enrollment.application.MyEnrollmentQueryService;
+import com.example.eduhub.enrollment.application.MyEnrollmentResponse;
 import com.example.eduhub.enrollment.domain.EnrollmentStatus;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.Collections;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -27,7 +33,9 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-/** 신청 API의 응답 코드, 경로 변수 검증(400), 서비스 예외 변환(404, 409) (FR-04). DB 없이 돈다. */
+/**
+ * 신청·취소·내 신청 내역 API의 응답 코드, 요청 값 검증(400), 서비스 예외 변환(404, 409), 토큰 사원 식별 (FR-04~FR-07). DB 없이 돈다.
+ */
 @WebMvcTest(EnrollmentController.class)
 @Import({SecurityConfig.class, SecurityErrorHandlers.class})
 class EnrollmentControllerTest {
@@ -37,6 +45,8 @@ class EnrollmentControllerTest {
   @Autowired private MockMvc mockMvc;
 
   @MockBean private EnrollmentCommandService enrollmentCommandService;
+
+  @MockBean private MyEnrollmentQueryService myEnrollmentQueryService;
 
   @MockBean private JwtDecoder jwtDecoder;
 
@@ -216,6 +226,100 @@ class EnrollmentControllerTest {
           .andExpect(status().isConflict())
           .andExpect(jsonPath("$.code").value(code));
     }
+  }
+
+  private static final String ME_URL = "/api/me/enrollments";
+
+  private static RequestPostProcessor employee7() {
+    return jwt()
+        .jwt(j -> j.subject("7").claim("role", "EMPLOYEE"))
+        .authorities(new SimpleGrantedAuthority("ROLE_EMPLOYEE"));
+  }
+
+  /** FR-07, NFR-03: 내 신청 내역은 인증이 필요하다. */
+  @Test
+  void myEnrollments_withoutToken_returns401() throws Exception {
+    mockMvc
+        .perform(get(ME_URL))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+    verifyNoInteractions(myEnrollmentQueryService);
+  }
+
+  /** D-13: 직원 ID는 토큰 sub에서 꺼내고, status 생략 시 null로 넘긴다. */
+  @Test
+  void myEnrollments_usesTokenSubjectAndNullStatus() throws Exception {
+    given(myEnrollmentQueryService.find(7L, null)).willReturn(Collections.emptyList());
+
+    mockMvc
+        .perform(get(ME_URL).with(employee7()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$").isArray())
+        .andExpect(jsonPath("$.length()").value(0));
+
+    verify(myEnrollmentQueryService).find(7L, null);
+  }
+
+  @Test
+  void myEnrollments_statusParam_isPassedToService() throws Exception {
+    given(myEnrollmentQueryService.find(7L, EnrollmentStatus.WAITING))
+        .willReturn(Collections.emptyList());
+
+    mockMvc
+        .perform(get(ME_URL).param("status", "WAITING").with(employee7()))
+        .andExpect(status().isOk());
+
+    verify(myEnrollmentQueryService).find(7L, EnrollmentStatus.WAITING);
+  }
+
+  @Test
+  void myEnrollments_invalidStatus_returns400() throws Exception {
+    mockMvc
+        .perform(get(ME_URL).param("status", "XYZ").with(employee7()))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+
+    verifyNoInteractions(myEnrollmentQueryService);
+  }
+
+  @Test
+  void myEnrollments_returnsFields() throws Exception {
+    given(myEnrollmentQueryService.find(7L, null))
+        .willReturn(
+            Arrays.asList(
+                new MyEnrollmentResponse(
+                    55L,
+                    10L,
+                    "Spring 입문",
+                    LocalDate.of(2026, 12, 1),
+                    "본사 3층",
+                    EnrollmentStatus.WAITING,
+                    2,
+                    LocalDateTime.of(2026, 11, 20, 9, 30, 0)),
+                new MyEnrollmentResponse(
+                    56L,
+                    11L,
+                    "JPA",
+                    LocalDate.of(2026, 12, 5),
+                    "온라인",
+                    EnrollmentStatus.CONFIRMED,
+                    null,
+                    LocalDateTime.of(2026, 11, 19, 9, 30, 0))));
+
+    mockMvc
+        .perform(get(ME_URL).with(employee7()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].enrollmentId").value(55))
+        .andExpect(jsonPath("$[0].sessionId").value(10))
+        .andExpect(jsonPath("$[0].courseTitle").value("Spring 입문"))
+        .andExpect(jsonPath("$[0].sessionStartDate").value("2026-12-01"))
+        .andExpect(jsonPath("$[0].sessionPlace").value("본사 3층"))
+        .andExpect(jsonPath("$[0].status").value("WAITING"))
+        .andExpect(jsonPath("$[0].waitingNumber").value(2))
+        .andExpect(jsonPath("$[0].enrolledAt").value("2026-11-20T09:30:00"))
+        .andExpect(jsonPath("$[1].status").value("CONFIRMED"))
+        .andExpect(jsonPath("$[1].waitingNumber").value(org.hamcrest.Matchers.nullValue()));
   }
 
   private void assertConflict(String code) throws Exception {

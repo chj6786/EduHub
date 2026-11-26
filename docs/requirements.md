@@ -50,7 +50,7 @@
 | D-09 | FR-04는 백엔드와 API 클라이언트 재생성까지만 한다. 신청 화면은 `enrollment-mfe`를 만들 때 함께 한다 | 신청 버튼과 화면은 FR-07 무렵 enrollment-mfe를 만들 때 함께 한다(MFE 구성, NFR-07) | FR-04, NFR-07 |
 | D-10 | 인증은 개발용 사번·비밀번호 로그인 + JWT(HS256, 60분). 검증·발급은 Spring Security `oauth2ResourceServer().jwt()`와 `NimbusJwtEncoder`만 쓰고 직접 만든 필터는 두지 않는다 | 사내 SSO 연동 전까지 쓸 최소 인증. 표준 구성이라 SSO로 바꿀 때 `JwtDecoder`만 교체하면 된다 | NFR-03 |
 | D-11 | 권한: 로그인·과정 조회(GET `/api/v1/courses/**`)·헬스체크·Swagger는 공개, `/api/v1/admin/**`와 GET 외 `/api/v1/courses/**`는 ADMIN, 나머지는 인증 필요 | D-01의 관리자 경로를 그대로 막는다. 헬스체크·Swagger를 공개해야 운영 확인과 API 문서가 동작한다 | NFR-03, D-01 |
-| D-12 | 인증 API 경로는 `/api/auth/login`, `/api/me`로 둔다(`/api/v1` 밖) | 버전과 무관한 인증 엔드포인트로 본다. 업무 API는 계속 `/api/v1` | NFR-03 |
+| D-12 | 인증 API(`/api/auth/login`)와 로그인 사용자 본인 리소스 API(`/api/me`, `/api/me/**` — 예: `/api/me/enrollments`)는 `/api/v1` 밖에 둔다. 그 밖의 업무 API는 계속 `/api/v1` | 버전과 무관한 인증·본인 엔드포인트로 본다. 프론트 API 클라이언트의 기본 경로는 `/api`로 잡는다(FR-07 최종 리뷰 W1로 넓힘) | NFR-03, FR-07 |
 | D-13 | `X-Employee-Id` 헤더(D-05)를 없애고 신청자는 토큰의 `sub`(사원 ID)로 정한다. 사용자는 `CurrentUser.from(Jwt)` 하나로만 꺼낸다 | 요청 값으로 신청자를 바꿀 수 없게 한다 | NFR-03, D-05 |
 | D-14 | dev 계정은 `dev` 프로필이면서 환경 변수 `EDUHUB_DEV_ACCOUNTS_ENABLED=true`일 때만 앱 기동 시 만들고, 비밀번호는 `.env`의 `EDUHUB_DEV_PASSWORD`에서 읽는다 | Flyway 데이터는 모든 프로필에 들어가므로 쓰지 않는다. 비밀번호를 저장소에 두지 않는다. 기본 프로필이 `dev`라서 프로필만으로는 운영에서 프로필을 빠뜨렸을 때 막지 못하므로 환경 변수 스위치를 더한다(최종 리뷰 W2) | NFR-03, NFR-06 |
 | D-15 | 대기 순번은 저장하지 않고 조회할 때 같은 회차 WAITING 신청을 `created_at, id` 순으로 세어 계산한다 | 취소·승급 때 다른 대기자의 순번을 고쳐 쓸 필요가 없다. 순번 갱신 누락으로 인한 불일치가 생기지 않는다 | FR-05, FR-06, FR-07 |
