@@ -24,11 +24,19 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 관리자의 과정·회차 등록·수정·종료 (FR-03). 목록·상세 조회는 CourseController(/api/v1/courses)를 함께 쓴다.
  *
- * <p>TODO(NFR-03): 인증이 생기면 /api/v1/admin/** 전체에 관리자 권한 검사를 건다. 지금은 검사하지 않는다(D-01).
+ * <p>ADMIN 전용이다(D-11). 권한 검사는 SecurityConfig가 /api/v1/admin/** 에 건다.
  */
-@Tag(name = "Course Admin", description = "관리자 과정·회차 관리 (권한 검사 미적용: 인증 도입 시 추가)")
+@Tag(name = "Course Admin", description = "관리자 과정·회차 관리 (ADMIN 전용, D-11)")
 @RestController
 @RequestMapping("/api/v1/admin")
+@ApiResponse(
+    responseCode = "401",
+    description = "토큰이 없거나 유효하지 않음 (UNAUTHORIZED)",
+    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+@ApiResponse(
+    responseCode = "403",
+    description = "ADMIN 권한이 아님 (FORBIDDEN)",
+    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
 @ApiResponse(
     responseCode = "400",
     description = "입력값 오류 (VALIDATION_ERROR, INVALID_REQUEST)",

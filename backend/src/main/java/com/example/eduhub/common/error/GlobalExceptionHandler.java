@@ -29,6 +29,13 @@ public class GlobalExceptionHandler {
     return new ErrorResponse(e.getCode(), e.getMessage());
   }
 
+  /** NFR-03: 로그인 실패, 토큰 사용자 없음. */
+  @ExceptionHandler(UnauthorizedException.class)
+  @ResponseStatus(HttpStatus.UNAUTHORIZED)
+  public ErrorResponse handleUnauthorized(UnauthorizedException e) {
+    return new ErrorResponse(e.getCode(), e.getMessage());
+  }
+
   /** @Valid 요청 본문 검증 실패. 필드별 메시지를 함께 돌려준다. */
   @ExceptionHandler(MethodArgumentNotValidException.class)
   @ResponseStatus(HttpStatus.BAD_REQUEST)

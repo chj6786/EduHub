@@ -42,7 +42,7 @@ public class EnrollmentCommandService {
     this.clock = clock;
   }
 
-  /** TODO(NFR-03): 인증 도입 시 employeeId를 요청 값이 아니라 인증 정보에서 얻는다. */
+  /** employeeId는 컨트롤러가 토큰에서 꺼내 넘긴다(D-13). */
   public EnrollmentResponse enroll(Long sessionId, Long employeeId) {
     CourseSession session =
         courseSessionRepository

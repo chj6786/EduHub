@@ -4,14 +4,17 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.eduhub.auth.config.SecurityConfig;
 import com.example.eduhub.common.error.ConflictException;
 import com.example.eduhub.common.error.NotFoundException;
+import com.example.eduhub.common.error.SecurityErrorHandlers;
 import com.example.eduhub.course.application.CourseCommandService;
 import com.example.eduhub.course.application.CourseDetailResponse;
 import com.example.eduhub.course.application.CourseRequest;
@@ -25,11 +28,16 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /** 관리자 API의 요청 검증(400), 상태 오류(409), 없는 리소스(404) 변환 (FR-03). DB 없이 돈다. */
 @WebMvcTest(CourseAdminController.class)
+@Import({SecurityConfig.class, SecurityErrorHandlers.class})
 class CourseAdminControllerTest {
 
   private static final String FUTURE_DATE = LocalDate.now().plusDays(30).toString();
@@ -37,6 +45,41 @@ class CourseAdminControllerTest {
   @Autowired private MockMvc mockMvc;
 
   @MockBean private CourseCommandService courseCommandService;
+
+  @MockBean private JwtDecoder jwtDecoder;
+
+  private static RequestPostProcessor admin() {
+    return jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+  }
+
+  /** NFR-03, D-11: 토큰이 없으면 401 UNAUTHORIZED. */
+  @Test
+  void createCourse_withoutToken_returns401() throws Exception {
+    mockMvc
+        .perform(
+            post("/api/v1/admin/courses")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"JPA 기초\",\"category\":\"개발\"}"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+    verifyNoInteractions(courseCommandService);
+  }
+
+  /** NFR-03, D-11: EMPLOYEE 역할은 관리자 API에서 403 FORBIDDEN. */
+  @Test
+  void createCourse_asEmployee_returns403() throws Exception {
+    mockMvc
+        .perform(
+            post("/api/v1/admin/courses")
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_EMPLOYEE")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"JPA 기초\",\"category\":\"개발\"}"))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+    verifyNoInteractions(courseCommandService);
+  }
 
   @Test
   void createCourse_returns201WithLocation() throws Exception {
@@ -53,6 +96,7 @@ class CourseAdminControllerTest {
     mockMvc
         .perform(
             post("/api/v1/admin/courses")
+                .with(admin())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"title\":\"JPA 기초\",\"category\":\"개발\"}"))
         .andExpect(status().isCreated())
@@ -66,6 +110,7 @@ class CourseAdminControllerTest {
     mockMvc
         .perform(
             post("/api/v1/admin/courses")
+                .with(admin())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"title\":\"  \",\"category\":\"개발\"}"))
         .andExpect(status().isBadRequest())
@@ -86,6 +131,7 @@ class CourseAdminControllerTest {
     mockMvc
         .perform(
             post("/api/v1/admin/courses")
+                .with(admin())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"title\":\"JPA\",\"category\":\"" + category + "\"}"))
         .andExpect(status().isBadRequest())
@@ -95,7 +141,11 @@ class CourseAdminControllerTest {
   @Test
   void createCourse_malformedJson_returns400InvalidRequest() throws Exception {
     mockMvc
-        .perform(post("/api/v1/admin/courses").contentType(MediaType.APPLICATION_JSON).content("{"))
+        .perform(
+            post("/api/v1/admin/courses")
+                .with(admin())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
   }
@@ -108,6 +158,7 @@ class CourseAdminControllerTest {
     mockMvc
         .perform(
             put("/api/v1/admin/courses/1")
+                .with(admin())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"title\":\"JPA\",\"category\":\"개발\"}"))
         .andExpect(status().isConflict())
@@ -121,7 +172,7 @@ class CourseAdminControllerTest {
         .willThrow(new NotFoundException("과정을 찾을 수 없습니다. id=999"));
 
     mockMvc
-        .perform(post("/api/v1/admin/courses/999/close"))
+        .perform(post("/api/v1/admin/courses/999/close").with(admin()))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
   }
@@ -129,7 +180,7 @@ class CourseAdminControllerTest {
   @Test
   void closeCourse_nonNumericId_returns400() throws Exception {
     mockMvc
-        .perform(post("/api/v1/admin/courses/abc/close"))
+        .perform(post("/api/v1/admin/courses/abc/close").with(admin()))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
   }
@@ -144,6 +195,7 @@ class CourseAdminControllerTest {
     mockMvc
         .perform(
             post("/api/v1/admin/courses/1/sessions")
+                .with(admin())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(sessionJson(FUTURE_DATE, "A동", "30")))
         .andExpect(status().isCreated())
@@ -158,6 +210,7 @@ class CourseAdminControllerTest {
     mockMvc
         .perform(
             post("/api/v1/admin/courses/1/sessions")
+                .with(admin())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(sessionJson(yesterday, "A동", "30")))
         .andExpect(status().isBadRequest())
@@ -170,6 +223,7 @@ class CourseAdminControllerTest {
     mockMvc
         .perform(
             post("/api/v1/admin/courses/1/sessions")
+                .with(admin())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(sessionJson(FUTURE_DATE, "A동", "0")))
         .andExpect(status().isBadRequest())
@@ -181,6 +235,7 @@ class CourseAdminControllerTest {
     mockMvc
         .perform(
             post("/api/v1/admin/courses/1/sessions")
+                .with(admin())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(sessionJson("2026/12/01", "A동", "30")))
         .andExpect(status().isBadRequest())
@@ -195,6 +250,7 @@ class CourseAdminControllerTest {
     mockMvc
         .perform(
             post("/api/v1/admin/courses/1/sessions")
+                .with(admin())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(sessionJson(FUTURE_DATE, "A동", "30")))
         .andExpect(status().isConflict())
@@ -209,6 +265,7 @@ class CourseAdminControllerTest {
     mockMvc
         .perform(
             put("/api/v1/admin/sessions/10")
+                .with(admin())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(sessionJson(FUTURE_DATE, "A동", "30")))
         .andExpect(status().isConflict())
@@ -223,7 +280,7 @@ class CourseAdminControllerTest {
                 10L, LocalDate.parse(FUTURE_DATE), "A동", 30, 30, CourseSessionStatus.CLOSED));
 
     mockMvc
-        .perform(post("/api/v1/admin/sessions/10/close"))
+        .perform(post("/api/v1/admin/sessions/10/close").with(admin()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("CLOSED"));
   }

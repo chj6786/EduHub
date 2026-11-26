@@ -6,6 +6,14 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
 
+# dev 계정(E1001, E1002, A0001)의 공통 비밀번호. 코드에 두지 않고 환경 변수로만 받는다. 비면 계정을 만들지 않는다 (NFR-03, D-14).
+# accounts-enabled: dev가 기본 프로필이라 프로필 누락 시에도 이 파일이 로드되므로 고정값 true를 두지 않는다.
+# 환경 변수 EDUHUB_DEV_ACCOUNTS_ENABLED=true를 명시적으로 켠 로컬에서만 계정이 생긴다 (D-14, 최종 리뷰 W2).
+eduhub:
+  dev:
+    accounts-enabled: ${EDUHUB_DEV_ACCOUNTS_ENABLED:false}
+    password: ${EDUHUB_DEV_PASSWORD:}
+
 # 실행되는 SQL과 바인딩 값을 로그로 본다. N+1 쿼리를 눈으로 확인하는 용도 (NFR-02).
 logging:
   level:
