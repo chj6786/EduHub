@@ -71,9 +71,25 @@ class GlobalExceptionHandlerTest {
         .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
   }
 
+  @Test
+  void illegalState_returns500WithoutInternalDetail() throws Exception {
+    mockMvc
+        .perform(
+            get("/test/illegal-state")
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_EMPLOYEE"))))
+        .andExpect(status().isInternalServerError())
+        .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+        .andExpect(content().string(not(containsString("secret-detail"))));
+  }
+
   @RestController
   @Validated
   static class TestController {
+
+    @GetMapping("/test/illegal-state")
+    public String illegalState() {
+      throw new IllegalStateException("secret-detail");
+    }
 
     @GetMapping("/test/conflict")
     public String conflict() {

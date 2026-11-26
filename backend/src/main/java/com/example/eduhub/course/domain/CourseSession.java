@@ -53,8 +53,12 @@ public class CourseSession {
     this.status = CourseSessionStatus.OPEN;
   }
 
-  /** 일정·장소·정원을 바꾼다. 종료된 회차는 바꿀 수 없고, 정원은 확정 인원보다 작게 줄일 수 없다 (FR-03, FR-04). */
-  public void update(LocalDate startDate, String place, int capacity) {
+  /**
+   * 일정·장소·정원을 바꾼다. 종료된 회차는 바꿀 수 없고, 정원은 확정 인원보다 작게 줄일 수 없다 (FR-03, FR-04).
+   *
+   * @return 정원이 늘었으면 true. 호출한 쪽이 대기자 승급을 이어서 처리한다 (D-20)
+   */
+  public boolean update(LocalDate startDate, String place, int capacity) {
     if (status == CourseSessionStatus.CLOSED) {
       throw new ConflictException("SESSION_CLOSED", "종료된 회차입니다. id=" + id);
     }
@@ -65,11 +69,22 @@ public class CourseSession {
     }
     this.startDate = startDate;
     this.place = place;
+    boolean increased = capacity > this.capacity;
     this.capacity = capacity;
+    return increased;
   }
 
   /** 신청 가능한 회차인지 확인한다. 종료됐거나 시작일이 오늘 이전·당일이면 막는다 (FR-04, D-07). */
   public void ensureEnrollable(LocalDate today) {
+    ensureNotClosedNorStarted(today);
+  }
+
+  /** 취소 가능한 회차인지 확인한다. 신청 마감과 같은 기준이다 (FR-06, D-19). */
+  public void ensureCancellable(LocalDate today) {
+    ensureNotClosedNorStarted(today);
+  }
+
+  private void ensureNotClosedNorStarted(LocalDate today) {
     if (status == CourseSessionStatus.CLOSED) {
       throw new ConflictException("SESSION_CLOSED", "종료된 회차입니다. id=" + id);
     }
@@ -78,12 +93,27 @@ public class CourseSession {
     }
   }
 
-  /** 확정 인원을 1 늘린다. 정원이 찼으면 막는다. 회차 행 락 안에서만 호출한다 (FR-04, NFR-01). */
+  /**
+   * 확정 인원을 1 늘린다. 호출 전에 hasSeat()로 자리를 확인해야 하며, 정원이 찼으면 정합성 위반이다. 회차 행 락 안에서만 호출한다 (FR-04, NFR-01).
+   */
   public void increaseConfirmed() {
     if (confirmedCount >= capacity) {
-      throw new ConflictException("SESSION_FULL", "정원이 찼습니다. id=" + id);
+      throw new IllegalStateException("정원이 찼는데 확정 인원을 늘렸습니다. id=" + id);
     }
     this.confirmedCount++;
+  }
+
+  /** 남은 자리가 있는지 확인한다 (FR-05). */
+  public boolean hasSeat() {
+    return confirmedCount < capacity;
+  }
+
+  /** 확정 인원을 1 줄인다. 0이면 정합성 위반이다. 회차 행 락 안에서만 호출한다 (FR-06, NFR-01). */
+  public void decreaseConfirmed() {
+    if (confirmedCount <= 0) {
+      throw new IllegalStateException("확정 인원이 0입니다. id=" + id);
+    }
+    this.confirmedCount--;
   }
 
   public int getRemainingSeats() {
@@ -94,9 +124,17 @@ public class CourseSession {
     return confirmedCount;
   }
 
-  /** 회차를 종료한다. 이미 종료됐으면 아무것도 하지 않는다 (FR-03). */
-  public void close() {
+  /**
+   * 회차를 종료한다. 이미 종료됐으면 아무것도 하지 않는다 (FR-03).
+   *
+   * @return 운영 중에서 종료로 실제 바뀌었으면 true. 호출한 쪽이 대기자 취소를 이어서 처리한다 (D-23)
+   */
+  public boolean close() {
+    if (status == CourseSessionStatus.CLOSED) {
+      return false;
+    }
     this.status = CourseSessionStatus.CLOSED;
+    return true;
   }
 
   public Long getId() {

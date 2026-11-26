@@ -28,15 +28,36 @@ class CourseSessionTest {
   }
 
   @Test
-  void increaseConfirmed_atCapacity_throwsSessionFull() {
+  void increaseConfirmed_atCapacity_throwsIllegalState() {
     CourseSession s = session(TODAY.plusDays(1), 1);
     s.increaseConfirmed();
 
-    assertThatThrownBy(s::increaseConfirmed)
-        .isInstanceOf(ConflictException.class)
-        .extracting("code")
-        .isEqualTo("SESSION_FULL");
+    assertThatThrownBy(s::increaseConfirmed).isInstanceOf(IllegalStateException.class);
     assertThat(s.getConfirmedCount()).isEqualTo(1);
+  }
+
+  // D-20
+  @Test
+  void update_capacityIncreased_returnsTrue() {
+    CourseSession s = session(TODAY.plusDays(1), 2);
+
+    assertThat(s.update(TODAY.plusDays(1), "강의실 A", 5)).isTrue();
+  }
+
+  @Test
+  void update_capacityDecreasedOrSame_returnsFalse() {
+    CourseSession s = session(TODAY.plusDays(1), 5);
+
+    assertThat(s.update(TODAY.plusDays(1), "강의실 A", 3)).isFalse();
+    assertThat(s.update(TODAY.plusDays(2), "강의실 B", 3)).isFalse();
+  }
+
+  @Test
+  void close_returnsTrueOnlyWhenActuallyClosed() {
+    CourseSession s = session(TODAY.plusDays(1), 1);
+
+    assertThat(s.close()).isTrue();
+    assertThat(s.close()).isFalse();
   }
 
   @Test
@@ -100,6 +121,62 @@ class CourseSessionTest {
 
     assertThat(s.getCapacity()).isEqualTo(2);
     assertThat(s.getRemainingSeats()).isEqualTo(0);
+  }
+
+  @Test
+  void hasSeat_reflectsCapacity() {
+    CourseSession s = session(TODAY.plusDays(1), 1);
+    assertThat(s.hasSeat()).isTrue();
+
+    s.increaseConfirmed();
+
+    assertThat(s.hasSeat()).isFalse();
+  }
+
+  @Test
+  void decreaseConfirmed_decreases() {
+    CourseSession s = session(TODAY.plusDays(1), 2);
+    s.increaseConfirmed();
+
+    s.decreaseConfirmed();
+
+    assertThat(s.getConfirmedCount()).isEqualTo(0);
+  }
+
+  @Test
+  void decreaseConfirmed_atZero_throwsIllegalState() {
+    CourseSession s = session(TODAY.plusDays(1), 2);
+
+    assertThatThrownBy(s::decreaseConfirmed).isInstanceOf(IllegalStateException.class);
+    assertThat(s.getConfirmedCount()).isEqualTo(0);
+  }
+
+  @Test
+  void ensureCancellable_closed_throwsSessionClosed() {
+    CourseSession s = session(TODAY.plusDays(1), 1);
+    s.close();
+
+    assertThatThrownBy(() -> s.ensureCancellable(TODAY))
+        .isInstanceOf(ConflictException.class)
+        .extracting("code")
+        .isEqualTo("SESSION_CLOSED");
+  }
+
+  @Test
+  void ensureCancellable_startsToday_throwsSessionStarted() {
+    CourseSession s = session(TODAY, 1);
+
+    assertThatThrownBy(() -> s.ensureCancellable(TODAY))
+        .isInstanceOf(ConflictException.class)
+        .extracting("code")
+        .isEqualTo("SESSION_STARTED");
+  }
+
+  @Test
+  void ensureCancellable_startsTomorrow_passes() {
+    CourseSession s = session(TODAY.plusDays(1), 1);
+
+    assertThatCode(() -> s.ensureCancellable(TODAY)).doesNotThrowAnyException();
   }
 
   @Test
