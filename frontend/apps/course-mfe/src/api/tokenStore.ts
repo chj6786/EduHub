@@ -1,5 +1,7 @@
 // 로그인 토큰 저장소 (NFR-03, D-32). localStorage 접근 실패(사용 불가 환경)는 모두 "토큰 없음"으로 처리한다.
 const TOKEN_KEY = 'eduhub.accessToken';
+/** 다른 탭의 로그인·로그아웃을 storage 이벤트로 감지할 때 쓰는 키. */
+export const TOKEN_STORAGE_KEY = TOKEN_KEY;
 const EXPIRES_KEY = 'eduhub.expiresAt';
 const USER_KEY = 'eduhub.user';
 
@@ -60,6 +62,18 @@ export const tokenStore = {
       return { accessToken, user };
     } catch {
       removeAll();
+      return null;
+    }
+  },
+
+  /** 저장된 만료 시각(epoch ms). 없거나 읽을 수 없으면 null. */
+  getExpiresAt(): number | null {
+    try {
+      const raw = localStorage.getItem(EXPIRES_KEY);
+      if (raw === null) return null;
+      const value = Number(raw);
+      return Number.isFinite(value) ? value : null;
+    } catch {
       return null;
     }
   },

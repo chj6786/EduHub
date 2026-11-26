@@ -19,7 +19,7 @@ import { useState } from 'react';
 import { useAdminCourseDetail } from '../../hooks/useAdminCourseDetail';
 import { useCourseAdminActions } from '../../hooks/useCourseAdminActions';
 import { STATUS_LABELS } from './statusLabels';
-import ConfirmDialog from './ConfirmDialog';
+import ConfirmDialog from '../../shared/ConfirmDialog';
 import CourseFormDialog from './CourseFormDialog';
 import SessionFormDialog from './SessionFormDialog';
 

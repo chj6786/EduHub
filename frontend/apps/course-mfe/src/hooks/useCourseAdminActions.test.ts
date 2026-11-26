@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { courseAdminApi } from '../api/courseAdminApi';
-import { ApiError } from '../utils/apiError';
+import { ApiError } from '../shared/apiError';
 import { useCourseAdminActions } from './useCourseAdminActions';
 
 vi.mock('../api/courseAdminApi', () => ({

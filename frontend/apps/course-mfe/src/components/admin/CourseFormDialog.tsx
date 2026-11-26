@@ -13,7 +13,7 @@ import {
 } from '@mui/material';
 import { type FormEvent, useEffect, useState } from 'react';
 import { CATEGORIES } from '../../constants/categories';
-import { toApiError } from '../../utils/apiError';
+import { toApiError } from '../../shared/apiError';
 
 interface FormValues {
   title: string;

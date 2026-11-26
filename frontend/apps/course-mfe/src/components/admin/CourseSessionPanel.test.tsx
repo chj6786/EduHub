@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAdminCourseDetail } from '../../hooks/useAdminCourseDetail';
 import { type CourseAdminActions, useCourseAdminActions } from '../../hooks/useCourseAdminActions';
-import { ApiError } from '../../utils/apiError';
+import { ApiError } from '../../shared/apiError';
 import CourseSessionPanel from './CourseSessionPanel';
 
 vi.mock('../../hooks/useAdminCourseDetail', () => ({ useAdminCourseDetail: vi.fn() }));
