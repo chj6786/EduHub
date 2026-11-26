@@ -26,6 +26,38 @@ import { BASE_PATH, COLLECTION_FORMATS, BaseAPI, RequiredError } from './base';
 /**
  * 
  * @export
+ * @interface CompletionRequest
+ */
+export interface CompletionRequest {
+    /**
+     * 
+     * @type {Array<number>}
+     * @memberof CompletionRequest
+     */
+    'employeeIds': Array<number>;
+}
+/**
+ * 
+ * @export
+ * @interface CompletionResult
+ */
+export interface CompletionResult {
+    /**
+     * 
+     * @type {Array<number>}
+     * @memberof CompletionResult
+     */
+    'completed'?: Array<number>;
+    /**
+     * 
+     * @type {Array<Failure>}
+     * @memberof CompletionResult
+     */
+    'failed'?: Array<Failure>;
+}
+/**
+ * 
+ * @export
  * @interface CourseDetailResponse
  */
 export interface CourseDetailResponse {
@@ -174,6 +206,12 @@ export interface EnrollmentResponse {
      * @memberof EnrollmentResponse
      */
     'createdAt'?: string;
+    /**
+     * 대기 순번(1부터). WAITING일 때만 값이 있다
+     * @type {number}
+     * @memberof EnrollmentResponse
+     */
+    'waitingNumber'?: number | null;
 }
 
 export const EnrollmentResponseStatusEnum = {
@@ -210,6 +248,34 @@ export interface ErrorResponse {
      */
     'fieldErrors'?: Array<FieldErrorResponse>;
 }
+/**
+ * 
+ * @export
+ * @interface Failure
+ */
+export interface Failure {
+    /**
+     * 
+     * @type {number}
+     * @memberof Failure
+     */
+    'employeeId'?: number;
+    /**
+     * 
+     * @type {string}
+     * @memberof Failure
+     */
+    'reason'?: FailureReasonEnum;
+}
+
+export const FailureReasonEnum = {
+    NotEnrolled: 'NOT_ENROLLED',
+    Waiting: 'WAITING',
+    AlreadyCompleted: 'ALREADY_COMPLETED'
+} as const;
+
+export type FailureReasonEnum = typeof FailureReasonEnum[keyof typeof FailureReasonEnum];
+
 /**
  * 
  * @export
@@ -295,6 +361,89 @@ export interface LoginResponse {
 /**
  * 
  * @export
+ * @interface MyEnrollmentResponse
+ */
+export interface MyEnrollmentResponse {
+    /**
+     * 
+     * @type {number}
+     * @memberof MyEnrollmentResponse
+     */
+    'enrollmentId'?: number;
+    /**
+     * 
+     * @type {number}
+     * @memberof MyEnrollmentResponse
+     */
+    'sessionId'?: number;
+    /**
+     * 과정 ID. 과정 상세 화면으로 이동할 때 쓴다 (D-35)
+     * @type {number}
+     * @memberof MyEnrollmentResponse
+     */
+    'courseId'?: number;
+    /**
+     * 
+     * @type {string}
+     * @memberof MyEnrollmentResponse
+     */
+    'courseTitle'?: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof MyEnrollmentResponse
+     */
+    'sessionStartDate'?: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof MyEnrollmentResponse
+     */
+    'sessionPlace'?: string;
+    /**
+     * 회차 상태. CLOSED면 종료된 회차다 (D-35)
+     * @type {string}
+     * @memberof MyEnrollmentResponse
+     */
+    'sessionStatus'?: MyEnrollmentResponseSessionStatusEnum;
+    /**
+     * 
+     * @type {string}
+     * @memberof MyEnrollmentResponse
+     */
+    'status'?: MyEnrollmentResponseStatusEnum;
+    /**
+     * 대기 순번(1부터). WAITING일 때만 값이 있다
+     * @type {number}
+     * @memberof MyEnrollmentResponse
+     */
+    'waitingNumber'?: number | null;
+    /**
+     * 
+     * @type {string}
+     * @memberof MyEnrollmentResponse
+     */
+    'enrolledAt'?: string;
+}
+
+export const MyEnrollmentResponseSessionStatusEnum = {
+    Open: 'OPEN',
+    Closed: 'CLOSED'
+} as const;
+
+export type MyEnrollmentResponseSessionStatusEnum = typeof MyEnrollmentResponseSessionStatusEnum[keyof typeof MyEnrollmentResponseSessionStatusEnum];
+export const MyEnrollmentResponseStatusEnum = {
+    Confirmed: 'CONFIRMED',
+    Waiting: 'WAITING',
+    Cancelled: 'CANCELLED',
+    Completed: 'COMPLETED'
+} as const;
+
+export type MyEnrollmentResponseStatusEnum = typeof MyEnrollmentResponseStatusEnum[keyof typeof MyEnrollmentResponseStatusEnum];
+
+/**
+ * 
+ * @export
  * @interface PageResponseCourseSummaryResponse
  */
 export interface PageResponseCourseSummaryResponse {
@@ -323,6 +472,134 @@ export interface PageResponseCourseSummaryResponse {
      */
     'totalElements'?: number;
 }
+/**
+ * 
+ * @export
+ * @interface RosterEntry
+ */
+export interface RosterEntry {
+    /**
+     * 
+     * @type {number}
+     * @memberof RosterEntry
+     */
+    'enrollmentId'?: number;
+    /**
+     * 
+     * @type {number}
+     * @memberof RosterEntry
+     */
+    'employeeId'?: number;
+    /**
+     * 사번. 직원 행이 없으면 null
+     * @type {string}
+     * @memberof RosterEntry
+     */
+    'employeeNo'?: string | null;
+    /**
+     * 이름. 직원 행이 없으면 null
+     * @type {string}
+     * @memberof RosterEntry
+     */
+    'name'?: string | null;
+    /**
+     * 
+     * @type {string}
+     * @memberof RosterEntry
+     */
+    'status'?: RosterEntryStatusEnum;
+    /**
+     * 대기 순번(1부터). WAITING일 때만 값이 있다
+     * @type {number}
+     * @memberof RosterEntry
+     */
+    'waitingNumber'?: number | null;
+    /**
+     * 
+     * @type {string}
+     * @memberof RosterEntry
+     */
+    'enrolledAt'?: string;
+}
+
+export const RosterEntryStatusEnum = {
+    Confirmed: 'CONFIRMED',
+    Waiting: 'WAITING',
+    Cancelled: 'CANCELLED',
+    Completed: 'COMPLETED'
+} as const;
+
+export type RosterEntryStatusEnum = typeof RosterEntryStatusEnum[keyof typeof RosterEntryStatusEnum];
+
+/**
+ * 
+ * @export
+ * @interface RosterResponse
+ */
+export interface RosterResponse {
+    /**
+     * 
+     * @type {number}
+     * @memberof RosterResponse
+     */
+    'sessionId'?: number;
+    /**
+     * 
+     * @type {string}
+     * @memberof RosterResponse
+     */
+    'courseTitle'?: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof RosterResponse
+     */
+    'startDate'?: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof RosterResponse
+     */
+    'place'?: string;
+    /**
+     * 
+     * @type {number}
+     * @memberof RosterResponse
+     */
+    'capacity'?: number;
+    /**
+     * 
+     * @type {number}
+     * @memberof RosterResponse
+     */
+    'confirmedCount'?: number;
+    /**
+     * 
+     * @type {string}
+     * @memberof RosterResponse
+     */
+    'status'?: RosterResponseStatusEnum;
+    /**
+     * 
+     * @type {Array<RosterEntry>}
+     * @memberof RosterResponse
+     */
+    'confirmed'?: Array<RosterEntry>;
+    /**
+     * 
+     * @type {Array<RosterEntry>}
+     * @memberof RosterResponse
+     */
+    'waiting'?: Array<RosterEntry>;
+}
+
+export const RosterResponseStatusEnum = {
+    Open: 'OPEN',
+    Closed: 'CLOSED'
+} as const;
+
+export type RosterResponseStatusEnum = typeof RosterResponseStatusEnum[keyof typeof RosterResponseStatusEnum];
+
 /**
  * 
  * @export
@@ -1089,7 +1366,7 @@ export const CourseAdminApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          * 
-         * @summary 회차 수정 (종료된 회차는 수정할 수 없음)
+         * @summary 회차 수정 (종료된 회차는 수정 불가. 시작일 당일에는 시작일을 그대로 둔 수정만, 시작 다음 날부터는 수정 불가 — D-30)
          * @param {number} sessionId 
          * @param {SessionRequest} sessionRequest 
          * @param {*} [options] Override http request option.
@@ -1200,7 +1477,7 @@ export const CourseAdminApiFp = function(configuration?: Configuration) {
         },
         /**
          * 
-         * @summary 회차 수정 (종료된 회차는 수정할 수 없음)
+         * @summary 회차 수정 (종료된 회차는 수정 불가. 시작일 당일에는 시작일을 그대로 둔 수정만, 시작 다음 날부터는 수정 불가 — D-30)
          * @param {number} sessionId 
          * @param {SessionRequest} sessionRequest 
          * @param {*} [options] Override http request option.
@@ -1272,7 +1549,7 @@ export const CourseAdminApiFactory = function (configuration?: Configuration, ba
         },
         /**
          * 
-         * @summary 회차 수정 (종료된 회차는 수정할 수 없음)
+         * @summary 회차 수정 (종료된 회차는 수정 불가. 시작일 당일에는 시작일을 그대로 둔 수정만, 시작 다음 날부터는 수정 불가 — D-30)
          * @param {CourseAdminApiUpdateSessionRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -1457,7 +1734,7 @@ export class CourseAdminApi extends BaseAPI {
 
     /**
      * 
-     * @summary 회차 수정 (종료된 회차는 수정할 수 없음)
+     * @summary 회차 수정 (종료된 회차는 수정 불가. 시작일 당일에는 시작일을 그대로 둔 수정만, 시작 다음 날부터는 수정 불가 — D-30)
      * @param {CourseAdminApiUpdateSessionRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1477,7 +1754,45 @@ export const EnrollmentApiAxiosParamCreator = function (configuration?: Configur
     return {
         /**
          * 
-         * @summary 수강 신청 (정원이 차면 409 SESSION_FULL, 시작일 전날까지 신청 가능)
+         * @summary 수강 신청 취소 (본인 신청만, 확정자가 취소하면 대기 1순위가 자동 확정)
+         * @param {number} enrollmentId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        cancel: async (enrollmentId: number, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'enrollmentId' is not null or undefined
+            assertParamExists('cancel', 'enrollmentId', enrollmentId)
+            const localVarPath = `/api/v1/enrollments/{enrollmentId}/cancel`
+                .replace(`{${"enrollmentId"}}`, encodeURIComponent(String(enrollmentId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary 수강 신청 (정원이 차면 대기 등록, 시작일 전날까지 신청 가능)
          * @param {number} sessionId 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -1513,6 +1828,45 @@ export const EnrollmentApiAxiosParamCreator = function (configuration?: Configur
                 options: localVarRequestOptions,
             };
         },
+        /**
+         * 
+         * @summary 내 신청 내역 (상태 필터 선택, 신청 최신순)
+         * @param {'CONFIRMED' | 'WAITING' | 'CANCELLED' | 'COMPLETED'} [status] 신청 상태 필터(CONFIRMED, WAITING, CANCELLED, COMPLETED). 생략하면 전체
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        myEnrollments: async (status?: 'CONFIRMED' | 'WAITING' | 'CANCELLED' | 'COMPLETED', options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/me/enrollments`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (status !== undefined) {
+                localVarQueryParameter['status'] = status;
+            }
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
     }
 };
 
@@ -1525,13 +1879,35 @@ export const EnrollmentApiFp = function(configuration?: Configuration) {
     return {
         /**
          * 
-         * @summary 수강 신청 (정원이 차면 409 SESSION_FULL, 시작일 전날까지 신청 가능)
+         * @summary 수강 신청 취소 (본인 신청만, 확정자가 취소하면 대기 1순위가 자동 확정)
+         * @param {number} enrollmentId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async cancel(enrollmentId: number, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<EnrollmentResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.cancel(enrollmentId, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+        /**
+         * 
+         * @summary 수강 신청 (정원이 차면 대기 등록, 시작일 전날까지 신청 가능)
          * @param {number} sessionId 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
         async enroll(sessionId: number, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<EnrollmentResponse>> {
             const localVarAxiosArgs = await localVarAxiosParamCreator.enroll(sessionId, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+        /**
+         * 
+         * @summary 내 신청 내역 (상태 필터 선택, 신청 최신순)
+         * @param {'CONFIRMED' | 'WAITING' | 'CANCELLED' | 'COMPLETED'} [status] 신청 상태 필터(CONFIRMED, WAITING, CANCELLED, COMPLETED). 생략하면 전체
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async myEnrollments(status?: 'CONFIRMED' | 'WAITING' | 'CANCELLED' | 'COMPLETED', options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<MyEnrollmentResponse>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.myEnrollments(status, options);
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
     }
@@ -1546,7 +1922,17 @@ export const EnrollmentApiFactory = function (configuration?: Configuration, bas
     return {
         /**
          * 
-         * @summary 수강 신청 (정원이 차면 409 SESSION_FULL, 시작일 전날까지 신청 가능)
+         * @summary 수강 신청 취소 (본인 신청만, 확정자가 취소하면 대기 1순위가 자동 확정)
+         * @param {EnrollmentApiCancelRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        cancel(requestParameters: EnrollmentApiCancelRequest, options?: AxiosRequestConfig): AxiosPromise<EnrollmentResponse> {
+            return localVarFp.cancel(requestParameters.enrollmentId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary 수강 신청 (정원이 차면 대기 등록, 시작일 전날까지 신청 가능)
          * @param {EnrollmentApiEnrollRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -1554,8 +1940,32 @@ export const EnrollmentApiFactory = function (configuration?: Configuration, bas
         enroll(requestParameters: EnrollmentApiEnrollRequest, options?: AxiosRequestConfig): AxiosPromise<EnrollmentResponse> {
             return localVarFp.enroll(requestParameters.sessionId, options).then((request) => request(axios, basePath));
         },
+        /**
+         * 
+         * @summary 내 신청 내역 (상태 필터 선택, 신청 최신순)
+         * @param {EnrollmentApiMyEnrollmentsRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        myEnrollments(requestParameters: EnrollmentApiMyEnrollmentsRequest = {}, options?: AxiosRequestConfig): AxiosPromise<Array<MyEnrollmentResponse>> {
+            return localVarFp.myEnrollments(requestParameters.status, options).then((request) => request(axios, basePath));
+        },
     };
 };
+
+/**
+ * Request parameters for cancel operation in EnrollmentApi.
+ * @export
+ * @interface EnrollmentApiCancelRequest
+ */
+export interface EnrollmentApiCancelRequest {
+    /**
+     * 
+     * @type {number}
+     * @memberof EnrollmentApiCancel
+     */
+    readonly enrollmentId: number
+}
 
 /**
  * Request parameters for enroll operation in EnrollmentApi.
@@ -1572,6 +1982,20 @@ export interface EnrollmentApiEnrollRequest {
 }
 
 /**
+ * Request parameters for myEnrollments operation in EnrollmentApi.
+ * @export
+ * @interface EnrollmentApiMyEnrollmentsRequest
+ */
+export interface EnrollmentApiMyEnrollmentsRequest {
+    /**
+     * 신청 상태 필터(CONFIRMED, WAITING, CANCELLED, COMPLETED). 생략하면 전체
+     * @type {'CONFIRMED' | 'WAITING' | 'CANCELLED' | 'COMPLETED'}
+     * @memberof EnrollmentApiMyEnrollments
+     */
+    readonly status?: 'CONFIRMED' | 'WAITING' | 'CANCELLED' | 'COMPLETED'
+}
+
+/**
  * EnrollmentApi - object-oriented interface
  * @export
  * @class EnrollmentApi
@@ -1580,7 +2004,19 @@ export interface EnrollmentApiEnrollRequest {
 export class EnrollmentApi extends BaseAPI {
     /**
      * 
-     * @summary 수강 신청 (정원이 차면 409 SESSION_FULL, 시작일 전날까지 신청 가능)
+     * @summary 수강 신청 취소 (본인 신청만, 확정자가 취소하면 대기 1순위가 자동 확정)
+     * @param {EnrollmentApiCancelRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof EnrollmentApi
+     */
+    public cancel(requestParameters: EnrollmentApiCancelRequest, options?: AxiosRequestConfig) {
+        return EnrollmentApiFp(this.configuration).cancel(requestParameters.enrollmentId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary 수강 신청 (정원이 차면 대기 등록, 시작일 전날까지 신청 가능)
      * @param {EnrollmentApiEnrollRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1588,6 +2024,240 @@ export class EnrollmentApi extends BaseAPI {
      */
     public enroll(requestParameters: EnrollmentApiEnrollRequest, options?: AxiosRequestConfig) {
         return EnrollmentApiFp(this.configuration).enroll(requestParameters.sessionId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary 내 신청 내역 (상태 필터 선택, 신청 최신순)
+     * @param {EnrollmentApiMyEnrollmentsRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof EnrollmentApi
+     */
+    public myEnrollments(requestParameters: EnrollmentApiMyEnrollmentsRequest = {}, options?: AxiosRequestConfig) {
+        return EnrollmentApiFp(this.configuration).myEnrollments(requestParameters.status, options).then((request) => request(this.axios, this.basePath));
+    }
+}
+
+
+/**
+ * EnrollmentAdminApi - axios parameter creator
+ * @export
+ */
+export const EnrollmentAdminApiAxiosParamCreator = function (configuration?: Configuration) {
+    return {
+        /**
+         * 
+         * @summary 수료 처리 (되는 사람만 처리하고 안 되는 사람은 사유와 함께 반환, 종료된 회차도 가능)
+         * @param {number} sessionId 
+         * @param {CompletionRequest} completionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        complete: async (sessionId: number, completionRequest: CompletionRequest, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'sessionId' is not null or undefined
+            assertParamExists('complete', 'sessionId', sessionId)
+            // verify required parameter 'completionRequest' is not null or undefined
+            assertParamExists('complete', 'completionRequest', completionRequest)
+            const localVarPath = `/api/v1/admin/sessions/{sessionId}/completions`
+                .replace(`{${"sessionId"}}`, encodeURIComponent(String(sessionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+
+    
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(completionRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary 회차 명단 조회 (확정·수료, 대기 순번 순. 취소 제외)
+         * @param {number} sessionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        roster: async (sessionId: number, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'sessionId' is not null or undefined
+            assertParamExists('roster', 'sessionId', sessionId)
+            const localVarPath = `/api/v1/admin/sessions/{sessionId}/roster`
+                .replace(`{${"sessionId"}}`, encodeURIComponent(String(sessionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+    }
+};
+
+/**
+ * EnrollmentAdminApi - functional programming interface
+ * @export
+ */
+export const EnrollmentAdminApiFp = function(configuration?: Configuration) {
+    const localVarAxiosParamCreator = EnrollmentAdminApiAxiosParamCreator(configuration)
+    return {
+        /**
+         * 
+         * @summary 수료 처리 (되는 사람만 처리하고 안 되는 사람은 사유와 함께 반환, 종료된 회차도 가능)
+         * @param {number} sessionId 
+         * @param {CompletionRequest} completionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async complete(sessionId: number, completionRequest: CompletionRequest, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<CompletionResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.complete(sessionId, completionRequest, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+        /**
+         * 
+         * @summary 회차 명단 조회 (확정·수료, 대기 순번 순. 취소 제외)
+         * @param {number} sessionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async roster(sessionId: number, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<RosterResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.roster(sessionId, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+    }
+};
+
+/**
+ * EnrollmentAdminApi - factory interface
+ * @export
+ */
+export const EnrollmentAdminApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
+    const localVarFp = EnrollmentAdminApiFp(configuration)
+    return {
+        /**
+         * 
+         * @summary 수료 처리 (되는 사람만 처리하고 안 되는 사람은 사유와 함께 반환, 종료된 회차도 가능)
+         * @param {EnrollmentAdminApiCompleteRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        complete(requestParameters: EnrollmentAdminApiCompleteRequest, options?: AxiosRequestConfig): AxiosPromise<CompletionResult> {
+            return localVarFp.complete(requestParameters.sessionId, requestParameters.completionRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary 회차 명단 조회 (확정·수료, 대기 순번 순. 취소 제외)
+         * @param {EnrollmentAdminApiRosterRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        roster(requestParameters: EnrollmentAdminApiRosterRequest, options?: AxiosRequestConfig): AxiosPromise<RosterResponse> {
+            return localVarFp.roster(requestParameters.sessionId, options).then((request) => request(axios, basePath));
+        },
+    };
+};
+
+/**
+ * Request parameters for complete operation in EnrollmentAdminApi.
+ * @export
+ * @interface EnrollmentAdminApiCompleteRequest
+ */
+export interface EnrollmentAdminApiCompleteRequest {
+    /**
+     * 
+     * @type {number}
+     * @memberof EnrollmentAdminApiComplete
+     */
+    readonly sessionId: number
+
+    /**
+     * 
+     * @type {CompletionRequest}
+     * @memberof EnrollmentAdminApiComplete
+     */
+    readonly completionRequest: CompletionRequest
+}
+
+/**
+ * Request parameters for roster operation in EnrollmentAdminApi.
+ * @export
+ * @interface EnrollmentAdminApiRosterRequest
+ */
+export interface EnrollmentAdminApiRosterRequest {
+    /**
+     * 
+     * @type {number}
+     * @memberof EnrollmentAdminApiRoster
+     */
+    readonly sessionId: number
+}
+
+/**
+ * EnrollmentAdminApi - object-oriented interface
+ * @export
+ * @class EnrollmentAdminApi
+ * @extends {BaseAPI}
+ */
+export class EnrollmentAdminApi extends BaseAPI {
+    /**
+     * 
+     * @summary 수료 처리 (되는 사람만 처리하고 안 되는 사람은 사유와 함께 반환, 종료된 회차도 가능)
+     * @param {EnrollmentAdminApiCompleteRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof EnrollmentAdminApi
+     */
+    public complete(requestParameters: EnrollmentAdminApiCompleteRequest, options?: AxiosRequestConfig) {
+        return EnrollmentAdminApiFp(this.configuration).complete(requestParameters.sessionId, requestParameters.completionRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary 회차 명단 조회 (확정·수료, 대기 순번 순. 취소 제외)
+     * @param {EnrollmentAdminApiRosterRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof EnrollmentAdminApi
+     */
+    public roster(requestParameters: EnrollmentAdminApiRosterRequest, options?: AxiosRequestConfig) {
+        return EnrollmentAdminApiFp(this.configuration).roster(requestParameters.sessionId, options).then((request) => request(this.axios, this.basePath));
     }
 }
 
