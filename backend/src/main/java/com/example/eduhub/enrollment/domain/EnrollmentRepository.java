@@ -72,4 +72,38 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
               + " ORDER BY e.created_at DESC, e.id DESC")
   List<MyEnrollmentRow> findMyEnrollments(
       @Param("employeeId") Long employeeId, @Param("status") String status);
+
+  /**
+   * 회차 명단을 한 번에 조회한다. 확정·수료가 먼저, 대기는 뒤에 두고 각각 신청 순이다. 사번·이름은 employee를 LEFT JOIN하며 직원 행이 없으면 null이다
+   * (FR-08, D-15, D-27).
+   */
+  @Query(
+      nativeQuery = true,
+      value =
+          "SELECT e.id AS enrollmentId, e.employee_id AS employeeId, emp.employee_no AS employeeNo,"
+              + " emp.name AS name, e.status AS status, w.waiting_number AS waitingNumber,"
+              + " e.created_at AS enrolledAt"
+              + " FROM enrollment e"
+              + " LEFT JOIN employee emp ON emp.id = e.employee_id"
+              + " LEFT JOIN ("
+              + "   SELECT id, ROW_NUMBER() OVER (ORDER BY created_at, id) AS waiting_number"
+              + "   FROM enrollment WHERE session_id = :sessionId AND status = 'WAITING'"
+              + " ) w ON w.id = e.id"
+              + " WHERE e.session_id = :sessionId"
+              + "   AND e.status IN ('CONFIRMED', 'COMPLETED', 'WAITING')"
+              + " ORDER BY CASE WHEN e.status = 'WAITING' THEN 1 ELSE 0 END, e.created_at, e.id")
+  List<RosterRow> findRoster(@Param("sessionId") Long sessionId);
+
+  /**
+   * 수료 처리 대상 조회. 이 회차에서 해당 직원들의 취소 아닌 신청을 한 번에 가져온다 (FR-08, D-25). 조건은 유니크 인덱스(확정·대기·수료)와 같아 직원당 최대
+   * 1행이다 (D-29).
+   */
+  @Query(
+      "select e from Enrollment e where e.session.id = :sessionId"
+          + " and e.employeeId in :employeeIds"
+          + " and e.status in (com.example.eduhub.enrollment.domain.EnrollmentStatus.CONFIRMED,"
+          + " com.example.eduhub.enrollment.domain.EnrollmentStatus.WAITING,"
+          + " com.example.eduhub.enrollment.domain.EnrollmentStatus.COMPLETED)")
+  List<Enrollment> findForCompletion(
+      @Param("sessionId") Long sessionId, @Param("employeeIds") Collection<Long> employeeIds);
 }

@@ -7,6 +7,8 @@ import com.example.eduhub.course.domain.CourseSession;
 import com.example.eduhub.course.domain.CourseSessionRepository;
 import com.example.eduhub.course.domain.SessionCapacityIncreasedEvent;
 import com.example.eduhub.course.domain.SessionClosedEvent;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -29,14 +31,17 @@ public class CourseCommandService {
   private final CourseRepository courseRepository;
   private final CourseSessionRepository courseSessionRepository;
   private final ApplicationEventPublisher eventPublisher;
+  private final Clock clock;
 
   public CourseCommandService(
       CourseRepository courseRepository,
       CourseSessionRepository courseSessionRepository,
-      ApplicationEventPublisher eventPublisher) {
+      ApplicationEventPublisher eventPublisher,
+      Clock clock) {
     this.courseRepository = courseRepository;
     this.courseSessionRepository = courseSessionRepository;
     this.eventPublisher = eventPublisher;
+    this.clock = clock;
   }
 
   public CourseDetailResponse createCourse(CourseRequest request) {
@@ -99,7 +104,11 @@ public class CourseCommandService {
   public SessionResponse updateSession(Long sessionId, SessionRequest request) {
     CourseSession session = findSession(sessionId);
     boolean capacityIncreased =
-        session.update(request.getStartDate(), request.getPlace().trim(), request.getCapacity());
+        session.update(
+            request.getStartDate(),
+            request.getPlace().trim(),
+            request.getCapacity(),
+            LocalDate.now(clock));
     if (capacityIncreased) {
       eventPublisher.publishEvent(new SessionCapacityIncreasedEvent(sessionId));
     }

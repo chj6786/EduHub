@@ -292,7 +292,7 @@ class EnrollmentCommandServiceTest {
     CourseSession session = persistSession(TODAY.plusDays(1), 1);
     EnrollmentResponse first = service.enroll(session.getId(), 100L);
     EnrollmentResponse waiting = service.enroll(session.getId(), 101L);
-    session.update(TODAY, "A동", 1);
+    session.update(TODAY, "A동", 1, TODAY);
     flushAndClear();
 
     assertCode(() -> service.cancel(first.getId(), 100L), "SESSION_STARTED");
@@ -301,7 +301,8 @@ class EnrollmentCommandServiceTest {
     assertThat(statusOf(waiting)).isEqualTo(EnrollmentStatus.WAITING);
     assertThat(confirmedCount(session)).isEqualTo(1);
 
-    entityManager.find(CourseSession.class, session.getId()).update(TODAY.minusDays(2), "A동", 1);
+    ReflectionTestUtils.setField(
+        entityManager.find(CourseSession.class, session.getId()), "startDate", TODAY.minusDays(2));
     flushAndClear();
 
     assertCode(() -> service.cancel(waiting.getId(), 101L), "SESSION_STARTED");
@@ -328,11 +329,28 @@ class EnrollmentCommandServiceTest {
   void cancel_closedAndStarted_throwsSessionClosedFirst() {
     CourseSession session = persistSession(TODAY.plusDays(1), 1);
     EnrollmentResponse e = service.enroll(session.getId(), 100L);
-    session.update(TODAY.minusDays(1), "A동", 1);
+    session.update(TODAY.minusDays(1), "A동", 1, TODAY);
     session.close();
     flushAndClear();
 
     assertCode(() -> service.cancel(e.getId(), 100L), "SESSION_CLOSED");
+  }
+
+  /** D-29: 수료자는 자리를 차지한 신청이므로 같은 회차에 다시 신청할 수 없다. 카운터는 그대로다. */
+  @Test
+  void enroll_completedEmployee_throwsAlreadyEnrolled() {
+    CourseSession session = persistSession(TODAY.plusDays(1), 2);
+    EnrollmentResponse e = service.enroll(session.getId(), 100L);
+    flushAndClear();
+    Enrollment found = entityManager.find(Enrollment.class, e.getId());
+    ReflectionTestUtils.setField(found, "status", EnrollmentStatus.COMPLETED);
+    flushAndClear();
+
+    assertCode(() -> service.enroll(session.getId(), 100L), "ALREADY_ENROLLED");
+    flushAndClear();
+
+    assertThat(statusOf(e)).isEqualTo(EnrollmentStatus.COMPLETED);
+    assertThat(confirmedCount(session)).isEqualTo(1);
   }
 
   /** D-08: 취소한 뒤 같은 회차에 다시 신청할 수 있다. */
