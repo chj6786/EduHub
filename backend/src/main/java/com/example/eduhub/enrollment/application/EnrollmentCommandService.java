@@ -21,8 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 수강 신청 (FR-04, FR-05). 정원을 바꾸는 경로이므로 회차 행 하나를 비관적 락으로 잡고 처리한다 (NFR-01).
  *
- * <p>검사 순서: 회차 존재, 신청 가능 여부(SESSION_CLOSED, SESSION_STARTED), 중복 신청(확정·대기, ALREADY_ENROLLED). 그 뒤
- * 자리가 있으면 확정(CONFIRMED), 없으면 대기(WAITING)로 등록하고 대기 순번을 돌려준다 (FR-05, D-18).
+ * <p>검사 순서: 회차 존재, 신청 가능 여부(SESSION_CLOSED, SESSION_STARTED), 중복 신청(확정·대기·수료, ALREADY_ENROLLED,
+ * D-29). 그 뒤 자리가 있으면 확정(CONFIRMED), 없으면 대기(WAITING)로 등록하고 대기 순번을 돌려준다 (FR-05, D-18).
  *
  * <p>취소(cancel)는 본인 신청만, 회차 락 안에서 상태를 다시 읽고 검사한 뒤 처리하며, 확정자가 취소하면 대기 순서대로 자리를 채운다 (FR-06, D-19,
  * D-22).
@@ -31,8 +31,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class EnrollmentCommandService {
 
-  private static final List<EnrollmentStatus> ACTIVE_STATUSES =
-      Arrays.asList(EnrollmentStatus.CONFIRMED, EnrollmentStatus.WAITING);
+  /** 자리를 차지하는 신청 상태. 수료자도 포함한다 (D-29). DB 유니크 인덱스 조건과 같아야 한다. */
+  private static final List<EnrollmentStatus> SEAT_HOLDING_STATUSES =
+      Arrays.asList(
+          EnrollmentStatus.CONFIRMED, EnrollmentStatus.WAITING, EnrollmentStatus.COMPLETED);
 
   private static final String ACTIVE_UNIQUE_CONSTRAINT = "ux_enrollment_session_employee_active";
 
@@ -64,7 +66,7 @@ public class EnrollmentCommandService {
     session.ensureEnrollable(LocalDate.now(clock));
 
     if (enrollmentRepository.existsBySessionIdAndEmployeeIdAndStatusIn(
-        sessionId, employeeId, ACTIVE_STATUSES)) {
+        sessionId, employeeId, SEAT_HOLDING_STATUSES)) {
       throw alreadyEnrolled(sessionId, employeeId);
     }
 

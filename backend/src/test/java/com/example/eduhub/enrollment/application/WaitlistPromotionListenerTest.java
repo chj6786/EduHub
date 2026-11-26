@@ -2,6 +2,7 @@ package com.example.eduhub.enrollment.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.example.eduhub.common.config.ClockConfig;
 import com.example.eduhub.course.application.CourseCommandService;
 import com.example.eduhub.course.application.SessionRequest;
 import com.example.eduhub.course.application.SessionResponse;
@@ -21,7 +22,12 @@ import org.springframework.context.annotation.Import;
 /** 정원 증가 시 대기자 자동 승급 (FR-06, D-20, D-21). 관리자 수정 → 이벤트 → 승급을 한 트랜잭션으로 검증한다. */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({CourseCommandService.class, WaitlistPromotionListener.class, WaitlistPromotion.class})
+@Import({
+  CourseCommandService.class,
+  WaitlistPromotionListener.class,
+  WaitlistPromotion.class,
+  ClockConfig.class
+})
 class WaitlistPromotionListenerTest {
 
   private static final LocalDate DAY = LocalDate.now().plusDays(10);

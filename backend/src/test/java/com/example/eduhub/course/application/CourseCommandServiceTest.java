@@ -3,6 +3,7 @@ package com.example.eduhub.course.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.example.eduhub.common.config.ClockConfig;
 import com.example.eduhub.common.error.ConflictException;
 import com.example.eduhub.common.error.NotFoundException;
 import com.example.eduhub.course.domain.Course;
@@ -24,7 +25,7 @@ import org.springframework.test.context.event.RecordApplicationEvents;
 /** 관리자 과정·회차 등록·수정·종료 (FR-03). 로컬 eduhub_test DB에서 돌고 테스트마다 롤백된다. */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import(CourseCommandService.class)
+@Import({CourseCommandService.class, ClockConfig.class})
 @RecordApplicationEvents
 class CourseCommandServiceTest {
 
@@ -183,6 +184,23 @@ class CourseCommandServiceTest {
         .isInstanceOf(ConflictException.class)
         .extracting("code")
         .isEqualTo("SESSION_CLOSED");
+  }
+
+  // D-30: 시작일이 오늘인 회차의 시작일 변경은 막고, 시작일을 그대로 둔 장소·정원 변경은 허용한다.
+  @Test
+  void updateSession_startedSession_startDateLocked() {
+    CourseSession session = persistSession(persistCourse(), LocalDate.now());
+    flushAndClear();
+
+    assertThatThrownBy(
+            () -> service.updateSession(session.getId(), new SessionRequest(DAY, "A동", 30)))
+        .isInstanceOf(ConflictException.class)
+        .extracting("code")
+        .isEqualTo("SESSION_START_DATE_LOCKED");
+
+    SessionResponse ok =
+        service.updateSession(session.getId(), new SessionRequest(LocalDate.now(), "B동", 40));
+    assertThat(ok.getCapacity()).isEqualTo(40);
   }
 
   // FR-04, NFR-01: 단일 스레드 테스트라 락 자체는 검증하지 않는다. 동시성 검증은 T8에서 한다.

@@ -273,6 +273,21 @@ class CourseAdminControllerTest {
   }
 
   @Test
+  void updateSession_startDateLocked_returns409() throws Exception {
+    given(courseCommandService.updateSession(eq(10L), any(SessionRequest.class)))
+        .willThrow(new ConflictException("SESSION_START_DATE_LOCKED", "시작일을 바꿀 수 없습니다. id=10"));
+
+    mockMvc
+        .perform(
+            put("/api/v1/admin/sessions/10")
+                .with(admin())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(sessionJson(FUTURE_DATE, "A동", "30")))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("SESSION_START_DATE_LOCKED"));
+  }
+
+  @Test
   void closeSession_returns200() throws Exception {
     given(courseCommandService.closeSession(10L))
         .willReturn(

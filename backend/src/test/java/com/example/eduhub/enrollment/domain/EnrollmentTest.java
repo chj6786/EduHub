@@ -120,4 +120,39 @@ class EnrollmentTest {
 
     assertThatThrownBy(e::confirmFromWaiting).isInstanceOf(IllegalStateException.class);
   }
+
+  /** FR-08: 확정만 수료로 바뀐다. */
+  @Test
+  void complete_confirmed_becomesCompletedAndReturnsEmpty() {
+    Enrollment e = Enrollment.confirmed(session, 100L, NOW);
+
+    assertThat(e.complete()).isEmpty();
+    assertThat(e.getStatus()).isEqualTo(EnrollmentStatus.COMPLETED);
+  }
+
+  @Test
+  void complete_waiting_returnsWaitingAndKeepsStatus() {
+    Enrollment e = Enrollment.waiting(session, 100L, NOW);
+
+    assertThat(e.complete()).contains(CompletionFailure.WAITING);
+    assertThat(e.getStatus()).isEqualTo(EnrollmentStatus.WAITING);
+  }
+
+  @Test
+  void complete_completed_returnsAlreadyCompleted() {
+    Enrollment e = Enrollment.confirmed(session, 100L, NOW);
+    e.complete();
+
+    assertThat(e.complete()).contains(CompletionFailure.ALREADY_COMPLETED);
+    assertThat(e.getStatus()).isEqualTo(EnrollmentStatus.COMPLETED);
+  }
+
+  @Test
+  void complete_cancelled_returnsNotEnrolled() {
+    Enrollment e = Enrollment.confirmed(session, 100L, NOW);
+    e.cancel();
+
+    assertThat(e.complete()).contains(CompletionFailure.NOT_ENROLLED);
+    assertThat(e.getStatus()).isEqualTo(EnrollmentStatus.CANCELLED);
+  }
 }

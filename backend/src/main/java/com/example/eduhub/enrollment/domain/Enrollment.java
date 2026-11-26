@@ -3,6 +3,7 @@ package com.example.eduhub.enrollment.domain;
 import com.example.eduhub.common.error.ConflictException;
 import com.example.eduhub.course.domain.CourseSession;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.EnumType;
@@ -90,6 +91,26 @@ public class Enrollment {
       throw new IllegalStateException("대기 상태가 아닙니다. id=" + id + ", status=" + status);
     }
     this.status = EnrollmentStatus.CONFIRMED;
+  }
+
+  /**
+   * 확정 신청을 수료로 바꾼다. 성공하면 빈 Optional, 바꿀 수 없으면 상태를 그대로 두고 사유를 돌려준다 (FR-08, D-25). 확정 인원 카운터는 바꾸지 않는다
+   * (D-26).
+   */
+  public Optional<CompletionFailure> complete() {
+    switch (status) {
+      case CONFIRMED:
+        this.status = EnrollmentStatus.COMPLETED;
+        return Optional.empty();
+      case WAITING:
+        return Optional.of(CompletionFailure.WAITING);
+      case COMPLETED:
+        return Optional.of(CompletionFailure.ALREADY_COMPLETED);
+      case CANCELLED:
+        return Optional.of(CompletionFailure.NOT_ENROLLED);
+      default:
+        throw new IllegalStateException("알 수 없는 상태입니다. id=" + id + ", status=" + status);
+    }
   }
 
   public Long getId() {

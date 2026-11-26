@@ -9,12 +9,17 @@ import com.example.eduhub.course.domain.Course;
 import com.example.eduhub.course.domain.CourseRepository;
 import com.example.eduhub.course.domain.CourseSession;
 import com.example.eduhub.course.domain.CourseSessionRepository;
+import com.example.eduhub.enrollment.application.CompletionRequest;
+import com.example.eduhub.enrollment.application.CompletionResult;
 import com.example.eduhub.enrollment.application.EnrollmentCommandService;
 import com.example.eduhub.enrollment.application.EnrollmentResponse;
+import com.example.eduhub.enrollment.application.RosterService;
+import com.example.eduhub.enrollment.domain.CompletionFailure;
 import com.example.eduhub.enrollment.domain.EnrollmentStatus;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -73,6 +78,7 @@ class EnrollmentConcurrencyTest {
 
   @Autowired private EnrollmentCommandService enrollmentCommandService;
   @Autowired private CourseCommandService courseCommandService;
+  @Autowired private RosterService rosterService;
   @Autowired private CourseRepository courseRepository;
   @Autowired private CourseSessionRepository courseSessionRepository;
   @Autowired private JdbcTemplate jdbcTemplate;
@@ -375,6 +381,69 @@ class EnrollmentConcurrencyTest {
     assertThat(statusOf(enrollmentId)).isEqualTo("CANCELLED");
   }
 
+  /**
+   * 같은 직원 5명을 담은 수료 요청 2개가 동시에 오면 각 직원은 정확히 한 요청에서만 수료되고 다른 요청에서는 ALREADY_COMPLETED다. 확정 인원은 그대로다
+   * (FR-08, D-26, NFR-01). 변이 확인: complete의 findByIdForUpdate를 findById로 바꾸면 실패해야 한다.
+   */
+  @Test
+  void 같은_직원들의_수료_요청_2개가_동시에_와도_각_직원은_한_요청에서만_수료된다() throws Exception {
+    Long sessionId = createSession(5, LocalDate.now(ZoneId.of("Asia/Seoul")));
+    List<Long> employeeIds = new ArrayList<>();
+    for (int i = 0; i < 5; i++) {
+      employeeIds.add(EMPLOYEE_ID_BASE + i);
+      insertEnrollment(
+          sessionId, EMPLOYEE_ID_BASE + i, "CONFIRMED", LocalDateTime.now().minusDays(1));
+    }
+    jdbcTemplate.update("UPDATE course_session SET confirmed_count = 5 WHERE id = ?", sessionId);
+    Result result = new Result();
+    ConcurrentLinkedQueue<CompletionResult> results = new ConcurrentLinkedQueue<>();
+
+    List<Task> tasks = new ArrayList<>();
+    for (int i = 0; i < 2; i++) {
+      tasks.add(
+          () -> {
+            CompletionResult r =
+                rosterService.complete(sessionId, new CompletionRequest(employeeIds));
+            results.add(r);
+            return r;
+          });
+    }
+    runConcurrently(tasks, result, lockGate(sessionId, tasks.size()));
+
+    assertThat(result.unexpected).isEmpty();
+    assertThat(results).hasSize(2);
+    int completedTotal = 0;
+    for (CompletionResult r : results) {
+      completedTotal += r.getCompleted().size();
+    }
+    assertThat(completedTotal).isEqualTo(5);
+    for (Long employeeId : employeeIds) {
+      int completedIn = 0;
+      int failedIn = 0;
+      for (CompletionResult r : results) {
+        if (r.getCompleted().contains(employeeId)) {
+          completedIn++;
+        }
+        for (CompletionResult.Failure f : r.getFailed()) {
+          if (f.getEmployeeId().equals(employeeId)) {
+            assertThat(f.getReason()).isEqualTo(CompletionFailure.ALREADY_COMPLETED);
+            failedIn++;
+          }
+        }
+      }
+      assertThat(completedIn).as("수료된 요청 수 employee=" + employeeId).isEqualTo(1);
+      assertThat(failedIn).as("실패한 요청 수 employee=" + employeeId).isEqualTo(1);
+    }
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM enrollment WHERE session_id = ? AND status = 'COMPLETED'",
+                Integer.class,
+                sessionId))
+        .isEqualTo(5);
+    // D-26: 수료는 확정 인원 카운터를 바꾸지 않는다.
+    assertThat(confirmedCount(sessionId)).isEqualTo(5);
+  }
+
   // ---- 헬퍼 ----
 
   /** 결과 집계. 여러 스레드가 쓰므로 스레드 안전한 컬렉션만 쓴다. */
@@ -542,12 +611,16 @@ class EnrollmentConcurrencyTest {
   }
 
   private Long createSession(int capacity) {
+    return createSession(capacity, LocalDate.now().plusDays(7));
+  }
+
+  private Long createSession(int capacity, LocalDate startDate) {
     Course course =
         courseRepository.save(new Course("동시성 테스트 과정", MARK_CATEGORY, MARK_DESCRIPTION));
     createdCourseIds.add(course.getId());
     CourseSession session =
         courseSessionRepository.save(
-            new CourseSession(course, LocalDate.now().plusDays(7), ORIGINAL_PLACE, capacity));
+            new CourseSession(course, startDate, ORIGINAL_PLACE, capacity));
     createdSessionIds.add(session.getId());
     return session.getId();
   }

@@ -94,11 +94,17 @@ public class CourseAdminController {
     return ResponseEntity.created(URI.create("/api/v1/courses/" + courseId)).body(created);
   }
 
-  @Operation(summary = "회차 수정 (종료된 회차는 수정할 수 없음)")
+  @Operation(summary = "회차 수정 (종료된 회차는 수정 불가. 시작일 당일에는 시작일을 그대로 둔 수정만, 시작 다음 날부터는 수정 불가 — D-30)")
   @ApiResponse(responseCode = "200", description = "수정됨")
   @ApiResponse(
+      responseCode = "400",
+      description = "입력 오류. 시작일은 오늘 이후여야 하므로 시작 다음 날부터는 이 검증에서 거절된다 (VALIDATION_ERROR)",
+      content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(
       responseCode = "409",
-      description = "종료된 회차 (SESSION_CLOSED)",
+      description =
+          "종료된 회차 (SESSION_CLOSED), 시작일 당일에 시작일을 바꾸려 함 (SESSION_START_DATE_LOCKED),"
+              + " 정원이 확정 인원보다 작음 (CAPACITY_BELOW_CONFIRMED)",
       content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
   @PutMapping("/sessions/{sessionId}")
   public SessionResponse updateSession(

@@ -41,15 +41,15 @@ class CourseSessionTest {
   void update_capacityIncreased_returnsTrue() {
     CourseSession s = session(TODAY.plusDays(1), 2);
 
-    assertThat(s.update(TODAY.plusDays(1), "강의실 A", 5)).isTrue();
+    assertThat(s.update(TODAY.plusDays(1), "강의실 A", 5, TODAY)).isTrue();
   }
 
   @Test
   void update_capacityDecreasedOrSame_returnsFalse() {
     CourseSession s = session(TODAY.plusDays(1), 5);
 
-    assertThat(s.update(TODAY.plusDays(1), "강의실 A", 3)).isFalse();
-    assertThat(s.update(TODAY.plusDays(2), "강의실 B", 3)).isFalse();
+    assertThat(s.update(TODAY.plusDays(1), "강의실 A", 3, TODAY)).isFalse();
+    assertThat(s.update(TODAY.plusDays(2), "강의실 B", 3, TODAY)).isFalse();
   }
 
   @Test
@@ -104,7 +104,7 @@ class CourseSessionTest {
     s.increaseConfirmed();
     s.increaseConfirmed();
 
-    assertThatThrownBy(() -> s.update(TODAY.plusDays(2), "강의실 B", 1))
+    assertThatThrownBy(() -> s.update(TODAY.plusDays(2), "강의실 B", 1, TODAY))
         .isInstanceOf(ConflictException.class)
         .extracting("code")
         .isEqualTo("CAPACITY_BELOW_CONFIRMED");
@@ -117,7 +117,7 @@ class CourseSessionTest {
     s.increaseConfirmed();
     s.increaseConfirmed();
 
-    s.update(TODAY.plusDays(2), "강의실 B", 2);
+    s.update(TODAY.plusDays(2), "강의실 B", 2, TODAY);
 
     assertThat(s.getCapacity()).isEqualTo(2);
     assertThat(s.getRemainingSeats()).isEqualTo(0);
@@ -186,5 +186,57 @@ class CourseSessionTest {
     s.increaseConfirmed();
 
     assertThat(s.getRemainingSeats()).isEqualTo(3);
+  }
+
+  // D-30: 이미 시작한 회차(시작일 <= 오늘)의 시작일은 바꿀 수 없다.
+  @Test
+  void update_startedSessionStartDateChange_throwsLocked() {
+    for (LocalDate start : new LocalDate[] {TODAY, TODAY.minusDays(3)}) {
+      CourseSession s = session(start, 3);
+
+      assertThatThrownBy(() -> s.update(TODAY.plusDays(5), "강의실 B", 4, TODAY))
+          .isInstanceOf(ConflictException.class)
+          .extracting("code")
+          .isEqualTo("SESSION_START_DATE_LOCKED");
+      assertThat(s.getStartDate()).isEqualTo(start);
+      assertThat(s.getPlace()).isEqualTo("강의실 A");
+      assertThat(s.getCapacity()).isEqualTo(3);
+    }
+  }
+
+  @Test
+  void update_startedSessionSameStartDate_placeAndCapacityAllowed() {
+    CourseSession s = session(TODAY, 3);
+
+    assertThat(s.update(TODAY, "강의실 B", 4, TODAY)).isTrue();
+
+    assertThat(s.getPlace()).isEqualTo("강의실 B");
+    assertThat(s.getCapacity()).isEqualTo(4);
+  }
+
+  @Test
+  void update_futureSessionStartDateChange_allowed() {
+    CourseSession s = session(TODAY.plusDays(1), 3);
+
+    s.update(TODAY.plusDays(9), "강의실 A", 3, TODAY);
+
+    assertThat(s.getStartDate()).isEqualTo(TODAY.plusDays(9));
+  }
+
+  // 검사 순서: SESSION_CLOSED -> SESSION_START_DATE_LOCKED -> CAPACITY_BELOW_CONFIRMED
+  @Test
+  void update_checkOrder_closedThenLockedThenCapacity() {
+    CourseSession s = session(TODAY, 3);
+    s.increaseConfirmed();
+    s.increaseConfirmed();
+
+    assertThatThrownBy(() -> s.update(TODAY.plusDays(5), "강의실 A", 1, TODAY))
+        .extracting("code")
+        .isEqualTo("SESSION_START_DATE_LOCKED");
+
+    s.close();
+    assertThatThrownBy(() -> s.update(TODAY.plusDays(5), "강의실 A", 1, TODAY))
+        .extracting("code")
+        .isEqualTo("SESSION_CLOSED");
   }
 }

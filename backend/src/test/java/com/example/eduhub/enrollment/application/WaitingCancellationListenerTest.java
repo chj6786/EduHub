@@ -2,6 +2,7 @@ package com.example.eduhub.enrollment.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.example.eduhub.common.config.ClockConfig;
 import com.example.eduhub.course.application.CourseCommandService;
 import com.example.eduhub.course.domain.Course;
 import com.example.eduhub.course.domain.CourseSession;
@@ -19,7 +20,7 @@ import org.springframework.context.annotation.Import;
 /** 회차·과정 종료 시 대기자 자동 취소 (FR-06, D-23). 종료 → 이벤트 → 취소를 한 트랜잭션으로 검증한다. */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({CourseCommandService.class, WaitingCancellationListener.class})
+@Import({CourseCommandService.class, WaitingCancellationListener.class, ClockConfig.class})
 class WaitingCancellationListenerTest {
 
   private static final LocalDate DAY = LocalDate.now().plusDays(10);

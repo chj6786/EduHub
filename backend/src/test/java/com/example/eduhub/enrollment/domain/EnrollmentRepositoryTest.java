@@ -84,6 +84,26 @@ class EnrollmentRepositoryTest {
     assertThat(again.getId()).isNotEqualTo(first.getId());
   }
 
+  /** D-29: 수료(COMPLETED) 행도 유니크 인덱스 대상이라 같은 직원의 새 신청이 막힌다. */
+  @Test
+  void completedEnrollment_blocksNewActiveEnrollment() {
+    Enrollment first =
+        enrollmentRepository.saveAndFlush(Enrollment.confirmed(session, 100L, LocalDateTime.now()));
+    entityManager
+        .getEntityManager()
+        .createNativeQuery("UPDATE enrollment SET status = 'COMPLETED' WHERE id = ?1")
+        .setParameter(1, first.getId())
+        .executeUpdate();
+    entityManager.clear();
+
+    assertThatThrownBy(
+            () ->
+                enrollmentRepository.saveAndFlush(
+                    Enrollment.confirmed(session, 100L, LocalDateTime.now())))
+        .isInstanceOf(DataIntegrityViolationException.class)
+        .hasStackTraceContaining("ux_enrollment_session_employee_active");
+  }
+
   private Enrollment waiting(Long employeeId, LocalDateTime createdAt) {
     return enrollmentRepository.saveAndFlush(Enrollment.waiting(session, employeeId, createdAt));
   }

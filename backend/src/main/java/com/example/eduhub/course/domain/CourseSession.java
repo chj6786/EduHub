@@ -36,6 +36,7 @@ public class CourseSession {
   @Column(nullable = false)
   private int capacity;
 
+  /** 확정 인원. CONFIRMED + COMPLETED 행 수와 같아야 한다. 수료 처리는 바꾸지 않는다 (D-26, NFR-01). */
   @Column(name = "confirmed_count", nullable = false)
   private int confirmedCount;
 
@@ -54,13 +55,20 @@ public class CourseSession {
   }
 
   /**
-   * 일정·장소·정원을 바꾼다. 종료된 회차는 바꿀 수 없고, 정원은 확정 인원보다 작게 줄일 수 없다 (FR-03, FR-04).
+   * 일정·장소·정원을 바꾼다. 종료된 회차는 바꿀 수 없고, 이미 시작한 회차(시작일 ≤ 오늘)의 시작일은 바꿀 수 없으며, 정원은 확정 인원보다 작게 줄일 수 없다
+   * (FR-03, FR-04, D-30). 검사 순서: SESSION_CLOSED, SESSION_START_DATE_LOCKED,
+   * CAPACITY_BELOW_CONFIRMED.
    *
+   * @param today 오늘 날짜(Clock 기준)
    * @return 정원이 늘었으면 true. 호출한 쪽이 대기자 승급을 이어서 처리한다 (D-20)
    */
-  public boolean update(LocalDate startDate, String place, int capacity) {
+  public boolean update(LocalDate startDate, String place, int capacity, LocalDate today) {
     if (status == CourseSessionStatus.CLOSED) {
       throw new ConflictException("SESSION_CLOSED", "종료된 회차입니다. id=" + id);
+    }
+    if (!this.startDate.isAfter(today) && !this.startDate.equals(startDate)) {
+      throw new ConflictException(
+          "SESSION_START_DATE_LOCKED", "이미 시작했거나 오늘 시작하는 회차의 시작일은 바꿀 수 없습니다. id=" + id);
     }
     if (capacity < confirmedCount) {
       throw new ConflictException(
