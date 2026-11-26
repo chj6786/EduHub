@@ -1,14 +1,18 @@
 package com.example.eduhub.enrollment.api;
 
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.eduhub.auth.config.SecurityConfig;
 import com.example.eduhub.common.error.ConflictException;
 import com.example.eduhub.common.error.NotFoundException;
+import com.example.eduhub.common.error.SecurityErrorHandlers;
 import com.example.eduhub.enrollment.application.EnrollmentCommandService;
 import com.example.eduhub.enrollment.application.EnrollmentResponse;
 import com.example.eduhub.enrollment.domain.EnrollmentStatus;
@@ -17,10 +21,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-/** 신청 API의 응답 코드, 헤더 검증(400), 서비스 예외 변환(404, 409) (FR-04). DB 없이 돈다. */
+/** 신청 API의 응답 코드, 경로 변수 검증(400), 서비스 예외 변환(404, 409) (FR-04). DB 없이 돈다. */
 @WebMvcTest(EnrollmentController.class)
+@Import({SecurityConfig.class, SecurityErrorHandlers.class})
 class EnrollmentControllerTest {
 
   private static final String URL = "/api/v1/sessions/10/enrollments";
@@ -28,6 +37,25 @@ class EnrollmentControllerTest {
   @Autowired private MockMvc mockMvc;
 
   @MockBean private EnrollmentCommandService enrollmentCommandService;
+
+  @MockBean private JwtDecoder jwtDecoder;
+
+  private static RequestPostProcessor employee() {
+    return jwt()
+        .jwt(j -> j.subject("100").claim("role", "EMPLOYEE"))
+        .authorities(new SimpleGrantedAuthority("ROLE_EMPLOYEE"));
+  }
+
+  /** NFR-03, D-11: 신청 API는 인증이 필요하다. */
+  @Test
+  void enroll_withoutToken_returns401() throws Exception {
+    mockMvc
+        .perform(post(URL))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+    verifyNoInteractions(enrollmentCommandService);
+  }
 
   @Test
   void enroll_returns201WithLocationAndBody() throws Exception {
@@ -37,7 +65,7 @@ class EnrollmentControllerTest {
                 55L, 10L, 100L, EnrollmentStatus.CONFIRMED, LocalDateTime.of(2026, 1, 2, 3, 4)));
 
     mockMvc
-        .perform(post(URL).header("X-Employee-Id", "100"))
+        .perform(post(URL).with(employee()))
         .andExpect(status().isCreated())
         .andExpect(header().string("Location", "/api/v1/enrollments/55"))
         .andExpect(jsonPath("$.id").value(55))
@@ -47,40 +75,31 @@ class EnrollmentControllerTest {
         .andExpect(jsonPath("$.createdAt").exists());
   }
 
+  /** D-13: 신청자는 헤더가 아니라 토큰의 sub에서 꺼낸다. */
   @Test
-  void enroll_missingHeader_returns400() throws Exception {
+  void enroll_usesTokenSubjectAsEmployeeId() throws Exception {
+    given(enrollmentCommandService.enroll(10L, 7L))
+        .willReturn(
+            new EnrollmentResponse(
+                56L, 10L, 7L, EnrollmentStatus.CONFIRMED, LocalDateTime.of(2026, 1, 2, 3, 4)));
+
     mockMvc
-        .perform(post(URL))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        .perform(
+            post(URL)
+                .with(
+                    jwt()
+                        .jwt(j -> j.subject("7").claim("role", "EMPLOYEE"))
+                        .authorities(new SimpleGrantedAuthority("ROLE_EMPLOYEE"))))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.employeeId").value(7));
 
-    verifyNoInteractions(enrollmentCommandService);
-  }
-
-  @Test
-  void enroll_zeroHeader_returns400() throws Exception {
-    mockMvc
-        .perform(post(URL).header("X-Employee-Id", "0"))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
-
-    verifyNoInteractions(enrollmentCommandService);
-  }
-
-  @Test
-  void enroll_nonNumericHeader_returns400() throws Exception {
-    mockMvc
-        .perform(post(URL).header("X-Employee-Id", "abc"))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
-
-    verifyNoInteractions(enrollmentCommandService);
+    verify(enrollmentCommandService).enroll(10L, 7L);
   }
 
   @Test
   void enroll_nonNumericSessionId_returns400() throws Exception {
     mockMvc
-        .perform(post("/api/v1/sessions/abc/enrollments").header("X-Employee-Id", "100"))
+        .perform(post("/api/v1/sessions/abc/enrollments").with(employee()))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
 
@@ -93,7 +112,7 @@ class EnrollmentControllerTest {
         .willThrow(new NotFoundException("회차를 찾을 수 없습니다."));
 
     mockMvc
-        .perform(post(URL).header("X-Employee-Id", "100"))
+        .perform(post(URL).with(employee()))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
   }
@@ -122,7 +141,7 @@ class EnrollmentControllerTest {
     given(enrollmentCommandService.enroll(10L, 100L)).willThrow(new ConflictException(code, "충돌"));
 
     mockMvc
-        .perform(post(URL).header("X-Employee-Id", "100"))
+        .perform(post(URL).with(employee()))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value(code));
   }

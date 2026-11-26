@@ -48,3 +48,8 @@
 | D-07 | 신청은 회차 시작일 전날까지 받는다. 시작일 ≤ 오늘이면 409 `SESSION_STARTED` | 회차 시작일을 오늘 이후로만 허용하는 D-04와 맞춰, 시작된 회차에는 신청하지 못하게 한다 | FR-04, D-04 |
 | D-08 | `enrollment.status`는 `CONFIRMED`, `WAITING`, `CANCELLED`, `COMPLETED`를 처음부터 정의한다. 유효 신청 유니크 인덱스는 `CONFIRMED`와 `WAITING`을 대상으로 한다 | WAITING을 처음부터 유니크 인덱스 조건에 넣어 FR-05에서 인덱스를 다시 만들지 않는다. CANCELLED·COMPLETED는 대상이 아니므로 취소 후 재신청은 허용한다 | FR-04~08 |
 | D-09 | FR-04는 백엔드와 API 클라이언트 재생성까지만 한다. 신청 화면은 `enrollment-mfe`를 만들 때 함께 한다 | 신청 버튼과 화면은 FR-07 무렵 enrollment-mfe를 만들 때 함께 한다(MFE 구성, NFR-07) | FR-04, NFR-07 |
+| D-10 | 인증은 개발용 사번·비밀번호 로그인 + JWT(HS256, 60분). 검증·발급은 Spring Security `oauth2ResourceServer().jwt()`와 `NimbusJwtEncoder`만 쓰고 직접 만든 필터는 두지 않는다 | 사내 SSO 연동 전까지 쓸 최소 인증. 표준 구성이라 SSO로 바꿀 때 `JwtDecoder`만 교체하면 된다 | NFR-03 |
+| D-11 | 권한: 로그인·과정 조회(GET `/api/v1/courses/**`)·헬스체크·Swagger는 공개, `/api/v1/admin/**`와 GET 외 `/api/v1/courses/**`는 ADMIN, 나머지는 인증 필요 | D-01의 관리자 경로를 그대로 막는다. 헬스체크·Swagger를 공개해야 운영 확인과 API 문서가 동작한다 | NFR-03, D-01 |
+| D-12 | 인증 API 경로는 `/api/auth/login`, `/api/me`로 둔다(`/api/v1` 밖) | 버전과 무관한 인증 엔드포인트로 본다. 업무 API는 계속 `/api/v1` | NFR-03 |
+| D-13 | `X-Employee-Id` 헤더(D-05)를 없애고 신청자는 토큰의 `sub`(사원 ID)로 정한다. 사용자는 `CurrentUser.from(Jwt)` 하나로만 꺼낸다 | 요청 값으로 신청자를 바꿀 수 없게 한다 | NFR-03, D-05 |
+| D-14 | dev 계정은 `dev` 프로필이면서 환경 변수 `EDUHUB_DEV_ACCOUNTS_ENABLED=true`일 때만 앱 기동 시 만들고, 비밀번호는 `.env`의 `EDUHUB_DEV_PASSWORD`에서 읽는다 | Flyway 데이터는 모든 프로필에 들어가므로 쓰지 않는다. 비밀번호를 저장소에 두지 않는다. 기본 프로필이 `dev`라서 프로필만으로는 운영에서 프로필을 빠뜨렸을 때 막지 못하므로 환경 변수 스위치를 더한다(최종 리뷰 W2) | NFR-03, NFR-06 |

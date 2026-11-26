@@ -10,8 +10,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.eduhub.auth.config.SecurityConfig;
 import com.example.eduhub.common.api.PageResponse;
 import com.example.eduhub.common.error.NotFoundException;
+import com.example.eduhub.common.error.SecurityErrorHandlers;
 import com.example.eduhub.course.application.CourseDetailResponse;
 import com.example.eduhub.course.application.CourseQueryService;
 import com.example.eduhub.course.application.CourseSummaryResponse;
@@ -25,12 +27,17 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(CourseController.class)
+@Import({SecurityConfig.class, SecurityErrorHandlers.class})
 class CourseControllerTest {
+
+  @MockBean private JwtDecoder jwtDecoder;
 
   @Autowired private MockMvc mockMvc;
 
