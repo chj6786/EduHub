@@ -9,6 +9,8 @@ import com.example.eduhub.course.domain.Course;
 import com.example.eduhub.course.domain.CourseSession;
 import com.example.eduhub.course.domain.CourseSessionStatus;
 import com.example.eduhub.course.domain.CourseStatus;
+import com.example.eduhub.course.domain.SessionCapacityIncreasedEvent;
+import com.example.eduhub.course.domain.SessionClosedEvent;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,11 +18,14 @@ import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabas
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 
 /** 관리자 과정·회차 등록·수정·종료 (FR-03). 로컬 eduhub_test DB에서 돌고 테스트마다 롤백된다. */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import(CourseCommandService.class)
+@RecordApplicationEvents
 class CourseCommandServiceTest {
 
   private static final LocalDate DAY = LocalDate.now().plusDays(10);
@@ -28,6 +33,8 @@ class CourseCommandServiceTest {
   @Autowired private CourseCommandService service;
 
   @Autowired private TestEntityManager entityManager;
+
+  @Autowired private ApplicationEvents events;
 
   @Test
   void createCourse_savesTrimmedValuesAsOpen() {
@@ -143,6 +150,29 @@ class CourseCommandServiceTest {
     assertThat(found.getCapacity()).isEqualTo(50);
   }
 
+  // D-20: 정원이 늘 때만 이벤트를 발행한다.
+  @Test
+  void updateSession_capacityIncreased_publishesEvent() {
+    CourseSession session = persistSession(persistCourse(), DAY);
+
+    service.updateSession(session.getId(), new SessionRequest(DAY, "A동", 31));
+
+    assertThat(events.stream(SessionCapacityIncreasedEvent.class))
+        .extracting(SessionCapacityIncreasedEvent::getSessionId)
+        .containsExactly(session.getId());
+  }
+
+  @Test
+  void updateSession_capacityDecreasedSameOrPlaceOnly_publishesNothing() {
+    CourseSession session = persistSession(persistCourse(), DAY);
+
+    service.updateSession(session.getId(), new SessionRequest(DAY, "A동", 20));
+    service.updateSession(session.getId(), new SessionRequest(DAY, "A동", 20));
+    service.updateSession(session.getId(), new SessionRequest(DAY, "C동", 20));
+
+    assertThat(events.stream(SessionCapacityIncreasedEvent.class).count()).isZero();
+  }
+
   @Test
   void updateSession_closed_throwsSessionClosed() {
     CourseSession session = persistSession(persistCourse(), DAY);
@@ -213,6 +243,47 @@ class CourseCommandServiceTest {
     assertThat(closed.getSessions())
         .extracting(SessionResponse::getId)
         .containsExactly(sameDayFirst.getId(), sameDaySecond.getId(), late.getId());
+  }
+
+  // D-23: 실제로 종료된 회차마다 한 번씩 발행한다.
+  @Test
+  void closeSession_publishesEventOnlyWhenActuallyClosed() {
+    CourseSession session = persistSession(persistCourse(), DAY);
+
+    service.closeSession(session.getId());
+    service.closeSession(session.getId());
+
+    assertThat(events.stream(SessionClosedEvent.class))
+        .extracting(SessionClosedEvent::getSessionId)
+        .containsExactly(session.getId());
+  }
+
+  @Test
+  void closeCourse_publishesEventForEachNewlyClosedSession() {
+    Course course = persistCourse();
+    CourseSession first = persistSession(course, DAY);
+    CourseSession alreadyClosed = persistSession(course, DAY.plusDays(1));
+    CourseSession third = persistSession(course, DAY.plusDays(2));
+    alreadyClosed.close();
+    flushAndClear();
+
+    service.closeCourse(course.getId());
+
+    assertThat(events.stream(SessionClosedEvent.class))
+        .extracting(SessionClosedEvent::getSessionId)
+        .containsExactly(first.getId(), third.getId());
+  }
+
+  @Test
+  void closeCourse_twice_publishesNothingSecondTime() {
+    Course course = persistCourse();
+    persistSession(course, DAY);
+    flushAndClear();
+
+    service.closeCourse(course.getId());
+    service.closeCourse(course.getId());
+
+    assertThat(events.stream(SessionClosedEvent.class).count()).isEqualTo(1);
   }
 
   @Test

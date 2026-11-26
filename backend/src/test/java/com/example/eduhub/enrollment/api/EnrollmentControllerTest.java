@@ -72,6 +72,7 @@ class EnrollmentControllerTest {
         .andExpect(jsonPath("$.sessionId").value(10))
         .andExpect(jsonPath("$.employeeId").value(100))
         .andExpect(jsonPath("$.status").value("CONFIRMED"))
+        .andExpect(jsonPath("$.waitingNumber").value(org.hamcrest.Matchers.nullValue()))
         .andExpect(jsonPath("$.createdAt").exists());
   }
 
@@ -132,9 +133,89 @@ class EnrollmentControllerTest {
     assertConflict("ALREADY_ENROLLED");
   }
 
+  /** FR-05: 정원이 차서 대기로 등록되면 201과 함께 status=WAITING, waitingNumber를 돌려준다. */
   @Test
-  void enroll_sessionFull_returns409() throws Exception {
-    assertConflict("SESSION_FULL");
+  void enroll_waiting_returns201WithWaitingNumber() throws Exception {
+    given(enrollmentCommandService.enroll(10L, 100L))
+        .willReturn(
+            new EnrollmentResponse(
+                57L, 10L, 100L, EnrollmentStatus.WAITING, LocalDateTime.of(2026, 1, 2, 3, 4), 3));
+
+    mockMvc
+        .perform(post(URL).with(employee()))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.status").value("WAITING"))
+        .andExpect(jsonPath("$.waitingNumber").value(3));
+  }
+
+  private static final String CANCEL_URL = "/api/v1/enrollments/55/cancel";
+
+  @Test
+  void cancel_withoutToken_returns401() throws Exception {
+    mockMvc
+        .perform(post(CANCEL_URL))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+    verifyNoInteractions(enrollmentCommandService);
+  }
+
+  /** FR-06, D-13: 200과 CANCELLED 본문, 직원 ID는 토큰 sub에서 꺼낸다. */
+  @Test
+  void cancel_returns200WithBodyAndUsesTokenSubject() throws Exception {
+    given(enrollmentCommandService.cancel(55L, 7L))
+        .willReturn(
+            new EnrollmentResponse(
+                55L, 10L, 7L, EnrollmentStatus.CANCELLED, LocalDateTime.of(2026, 1, 2, 3, 4)));
+
+    mockMvc
+        .perform(
+            post(CANCEL_URL)
+                .with(
+                    jwt()
+                        .jwt(j -> j.subject("7").claim("role", "EMPLOYEE"))
+                        .authorities(new SimpleGrantedAuthority("ROLE_EMPLOYEE"))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(55))
+        .andExpect(jsonPath("$.status").value("CANCELLED"))
+        .andExpect(jsonPath("$.waitingNumber").value(org.hamcrest.Matchers.nullValue()));
+
+    verify(enrollmentCommandService).cancel(55L, 7L);
+  }
+
+  @Test
+  void cancel_nonNumericEnrollmentId_returns400() throws Exception {
+    mockMvc
+        .perform(post("/api/v1/enrollments/abc/cancel").with(employee()))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+
+    verifyNoInteractions(enrollmentCommandService);
+  }
+
+  @Test
+  void cancel_notFound_returns404() throws Exception {
+    given(enrollmentCommandService.cancel(55L, 100L))
+        .willThrow(new NotFoundException("신청을 찾을 수 없습니다."));
+
+    mockMvc
+        .perform(post(CANCEL_URL).with(employee()))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+  }
+
+  @Test
+  void cancel_conflicts_return409() throws Exception {
+    for (String code : new String[] {"NOT_CANCELLABLE", "SESSION_CLOSED", "SESSION_STARTED"}) {
+      org.mockito.Mockito.reset(enrollmentCommandService);
+      given(enrollmentCommandService.cancel(55L, 100L))
+          .willThrow(new ConflictException(code, "충돌"));
+
+      mockMvc
+          .perform(post(CANCEL_URL).with(employee()))
+          .andExpect(status().isConflict())
+          .andExpect(jsonPath("$.code").value(code));
+    }
   }
 
   private void assertConflict(String code) throws Exception {

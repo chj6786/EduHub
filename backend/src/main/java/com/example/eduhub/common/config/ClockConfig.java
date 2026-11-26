@@ -1,6 +1,7 @@
 package com.example.eduhub.common.config;
 
 import java.time.Clock;
+import java.time.ZoneId;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -10,6 +11,7 @@ public class ClockConfig {
 
   @Bean
   public Clock clock() {
-    return Clock.systemDefaultZone();
+    // 서버 시간대가 UTC여도 D-07 "오늘"(신청 마감 기준)이 9시간 어긋나지 않도록 한국 시간대로 고정한다.
+    return Clock.system(ZoneId.of("Asia/Seoul"));
   }
 }

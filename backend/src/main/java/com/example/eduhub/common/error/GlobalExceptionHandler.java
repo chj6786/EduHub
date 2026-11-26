@@ -3,6 +3,8 @@ package com.example.eduhub.common.error;
 import java.util.List;
 import java.util.stream.Collectors;
 import javax.validation.ConstraintViolationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -16,6 +18,8 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 /** 예외를 공통 ErrorResponse로 바꾼다. 도메인 패키지를 참조하지 않는다. */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+  private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
   @ExceptionHandler(NotFoundException.class)
   @ResponseStatus(HttpStatus.NOT_FOUND)
@@ -65,7 +69,18 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(DataIntegrityViolationException.class)
   @ResponseStatus(HttpStatus.CONFLICT)
   public ErrorResponse handleDataIntegrity(DataIntegrityViolationException e) {
+    // 제약 이름만 남긴다. SQL·바인딩 값은 남기지 않는다.
+    String name = ConstraintNames.of(e);
+    log.warn("데이터 무결성 위반: constraint={}", name == null ? "unknown" : name);
     return new ErrorResponse("DATA_CONFLICT", "요청을 처리할 수 없습니다. 이미 처리되었거나 충돌한 요청입니다.");
+  }
+
+  /** 정합성 위반 등 서버 내부 오류. 메시지·스택은 응답에 노출하지 않고 로그에만 남긴다. */
+  @ExceptionHandler(IllegalStateException.class)
+  @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+  public ErrorResponse handleIllegalState(IllegalStateException e) {
+    log.error("내부 상태 오류", e);
+    return new ErrorResponse("INTERNAL_ERROR", "요청을 처리하지 못했습니다.");
   }
 
   /** FR-04: 필수 요청 헤더 누락. 헤더 이름만 알려 준다. */
