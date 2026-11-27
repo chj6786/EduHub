@@ -2,12 +2,11 @@ import {
   Alert,
   Box,
   Button,
-  Chip,
   CircularProgress,
-  Container,
   FormControl,
   InputLabel,
   MenuItem,
+  Paper,
   Select,
   Stack,
   Table,
@@ -18,13 +17,15 @@ import {
   TablePagination,
   TableRow,
   TextField,
-  Typography,
 } from '@mui/material';
 import { type FormEvent, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CATEGORIES } from '../constants/categories';
 import { STATUS_LABELS } from '../constants/status';
 import { useCourses } from '../hooks/useCourses';
+import { EmptyState } from '../shared/ui/EmptyState';
+import { PageHeader } from '../shared/ui/PageHeader';
+import { StatusChip } from '../shared/ui/StatusChip';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
@@ -73,39 +74,39 @@ export default function CourseListPage({ onSelectCourse }: CourseListPageProps =
   };
 
   return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
-      <Typography variant="h5" component="h1" gutterBottom>
-        교육과정
-      </Typography>
+    <>
+      <PageHeader overline="COURSES" title="교육과정" subtitle="신청할 교육과정을 찾아보세요." />
 
-      <Stack component="form" direction="row" spacing={2} sx={{ mb: 2 }} onSubmit={handleSearch}>
-        <TextField
-          label="과정명"
-          size="small"
-          value={keywordInput}
-          onChange={(e) => setKeywordInput(e.target.value)}
-          sx={{ flex: 1 }}
-        />
-        <FormControl size="small" sx={{ minWidth: 140 }}>
-          <InputLabel id="category-label">분류</InputLabel>
-          <Select
-            labelId="category-label"
-            label="분류"
-            value={category}
-            onChange={(e) => handleCategoryChange(e.target.value)}
-          >
-            <MenuItem value="">전체</MenuItem>
-            {CATEGORIES.map((c) => (
-              <MenuItem key={c} value={c}>
-                {c}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
-        <Button type="submit" variant="contained">
-          검색
-        </Button>
-      </Stack>
+      <Paper sx={{ p: 2, mb: 2 }}>
+        <Stack component="form" direction={{ xs: 'column', sm: 'row' }} spacing={2} onSubmit={handleSearch}>
+          <TextField
+            label="과정명"
+            size="small"
+            value={keywordInput}
+            onChange={(e) => setKeywordInput(e.target.value)}
+            sx={{ flex: 1 }}
+          />
+          <FormControl size="small" sx={{ minWidth: 140 }}>
+            <InputLabel id="category-label">분류</InputLabel>
+            <Select
+              labelId="category-label"
+              label="분류"
+              value={category}
+              onChange={(e) => handleCategoryChange(e.target.value)}
+            >
+              <MenuItem value="">전체</MenuItem>
+              {CATEGORIES.map((c) => (
+                <MenuItem key={c} value={c}>
+                  {c}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+          <Button type="submit" variant="contained">
+            검색
+          </Button>
+        </Stack>
+      </Paper>
 
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
@@ -119,48 +120,45 @@ export default function CourseListPage({ onSelectCourse }: CourseListPageProps =
         </Box>
       ) : (
         !error && (
-          <TableContainer>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>과정명</TableCell>
-                  <TableCell width={120}>분류</TableCell>
-                  <TableCell width={100}>상태</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {courses.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={3} align="center">
-                      검색 결과가 없습니다.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  courses.map((course) => (
-                    <TableRow
-                      key={course.id}
-                      hover
-                      tabIndex={onSelectCourse ? 0 : undefined}
-                      sx={onSelectCourse ? { cursor: 'pointer' } : undefined}
-                      onClick={() => course.id != null && onSelectCourse?.(course.id)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && course.id != null) onSelectCourse?.(course.id);
-                      }}
-                    >
-                      <TableCell>{course.title}</TableCell>
-                      <TableCell>{course.category}</TableCell>
-                      <TableCell>
-                        <Chip
-                          size="small"
-                          label={STATUS_LABELS[course.status ?? ''] ?? course.status}
-                          color={course.status === 'OPEN' ? 'success' : 'default'}
-                        />
-                      </TableCell>
+          <>
+            {courses.length === 0 ? (
+              <EmptyState title="조건에 맞는 교육과정이 없습니다" />
+            ) : (
+              <TableContainer component={Paper}>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>과정명</TableCell>
+                      <TableCell width={120}>분류</TableCell>
+                      <TableCell width={100}>상태</TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
+                  </TableHead>
+                  <TableBody>
+                    {courses.map((course) => (
+                      <TableRow
+                        key={course.id}
+                        hover
+                        tabIndex={onSelectCourse ? 0 : undefined}
+                        sx={onSelectCourse ? { cursor: 'pointer' } : undefined}
+                        onClick={() => course.id != null && onSelectCourse?.(course.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && course.id != null) onSelectCourse?.(course.id);
+                        }}
+                      >
+                        <TableCell>{course.title}</TableCell>
+                        <TableCell>{course.category}</TableCell>
+                        <TableCell>
+                          <StatusChip
+                            tone={course.status === 'OPEN' ? 'outlineSuccess' : 'neutral'}
+                            label={STATUS_LABELS[course.status ?? ''] ?? course.status ?? ''}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
             <TablePagination
               component="div"
               count={data?.totalElements ?? 0}
@@ -173,9 +171,9 @@ export default function CourseListPage({ onSelectCourse }: CourseListPageProps =
               }}
               labelRowsPerPage="페이지당"
             />
-          </TableContainer>
+          </>
         )
       )}
-    </Container>
+    </>
   );
 }

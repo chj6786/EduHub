@@ -3,13 +3,12 @@ import {
   Alert,
   Box,
   Button,
-  Chip,
   CircularProgress,
-  Container,
   Link,
   Table,
   TableBody,
   TableCell,
+  Paper,
   TableContainer,
   TableHead,
   TableRow,
@@ -21,7 +20,10 @@ import { useState } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import ConfirmDialog from '../shared/ConfirmDialog';
 import { toApiError } from '../shared/apiError';
-import { todayString } from '../shared/date';
+import { formatKoreanDate, todayString } from '../shared/date';
+import { EmptyState } from '../shared/ui/EmptyState';
+import { PageHeader } from '../shared/ui/PageHeader';
+import { StatusChip } from '../shared/ui/StatusChip';
 import { useCancelEnrollment } from './hooks/useCancelEnrollment';
 import { useMyEnrollments } from './hooks/useMyEnrollments';
 import type { EnrollmentStatusFilter } from './hooks/useMyEnrollments';
@@ -75,10 +77,8 @@ export default function MyEnrollmentsPage() {
   };
 
   return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
-      <Typography variant="h5" component="h1" gutterBottom>
-        내 신청 내역
-      </Typography>
+    <>
+      <PageHeader overline="MY ENROLLMENTS" title="내 신청 내역" />
 
       <ToggleButtonGroup
         exclusive
@@ -86,7 +86,12 @@ export default function MyEnrollmentsPage() {
         value={status ?? 'ALL'}
         onChange={handleFilter}
         aria-label="상태 필터"
-        sx={{ mb: 2 }}
+        sx={{
+          mb: 2,
+          flexWrap: 'wrap',
+          bgcolor: 'background.paper',
+          '& .MuiToggleButton-root': { borderRadius: '999px', px: 2 },
+        }}
       >
         <ToggleButton value="ALL">전체</ToggleButton>
         {FILTERS.map((f) => (
@@ -109,9 +114,9 @@ export default function MyEnrollmentsPage() {
       ) : error ? (
         <Alert severity="error">신청 내역을 불러오지 못했습니다. ({error.message})</Alert>
       ) : data.length === 0 ? (
-        <Typography color="text.secondary">신청 내역이 없습니다.</Typography>
+        <EmptyState title="신청 내역이 없습니다." />
       ) : (
-        <TableContainer>
+        <TableContainer component={Paper}>
           <Table size="small">
             <TableHead>
               <TableRow>
@@ -126,7 +131,12 @@ export default function MyEnrollmentsPage() {
               {data.map((item) => (
                 <TableRow key={item.enrollmentId}>
                   <TableCell>
-                    <Link component={RouterLink} to={`/courses/${item.courseId}`}>
+                    <Link
+                      component={RouterLink}
+                      to={`/courses/${item.courseId}`}
+                      underline="hover"
+                      sx={{ fontWeight: 600 }}
+                    >
                       {item.courseTitle}
                     </Link>
                     {item.sessionStatus === 'CLOSED' && (
@@ -135,13 +145,18 @@ export default function MyEnrollmentsPage() {
                       </Typography>
                     )}
                   </TableCell>
-                  <TableCell>{item.sessionStartDate}</TableCell>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatKoreanDate(item.sessionStartDate)}</TableCell>
                   <TableCell>{item.sessionPlace}</TableCell>
                   <TableCell>
-                    <Chip
-                      size="small"
-                      color={
-                        item.status === 'CONFIRMED' ? 'success' : item.status === 'WAITING' ? 'warning' : 'default'
+                    <StatusChip
+                      tone={
+                        item.status === 'CONFIRMED'
+                          ? 'success'
+                          : item.status === 'WAITING'
+                            ? 'warning'
+                            : item.status === 'COMPLETED'
+                              ? 'primary'
+                              : 'neutral'
                       }
                       label={
                         item.status === 'WAITING'
@@ -152,7 +167,7 @@ export default function MyEnrollmentsPage() {
                   </TableCell>
                   <TableCell>
                     {canCancel(item) && (
-                      <Button size="small" color="error" onClick={() => setTarget(item)}>
+                      <Button size="small" variant="outlined" color="error" onClick={() => setTarget(item)}>
                         취소
                       </Button>
                     )}
@@ -172,6 +187,6 @@ export default function MyEnrollmentsPage() {
         onConfirm={handleConfirmCancel}
         onClose={() => setTarget(null)}
       />
-    </Container>
+    </>
   );
 }

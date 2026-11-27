@@ -85,7 +85,7 @@ describe('App', () => {
     setup('/courses');
 
     await user.click(screen.getByRole('cell', { name: 'JPA 기초' }));
-    expect(screen.getByRole('heading', { name: 'JPA 상세' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^JPA 상세/ })).toBeInTheDocument();
     expect(useCourseDetail).toHaveBeenCalledWith(7, 0);
 
     await user.click(screen.getByRole('button', { name: /과정 목록으로/ }));

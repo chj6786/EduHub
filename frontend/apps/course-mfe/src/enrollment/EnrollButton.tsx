@@ -1,10 +1,11 @@
 import type { MyEnrollmentResponse } from '@eduhub/api-client';
-import { Alert, Button, Chip, Stack } from '@mui/material';
+import { Button, Stack, Typography } from '@mui/material';
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
 import { todayString } from '../shared/date';
+import { StatusChip } from '../shared/ui/StatusChip';
 import { useEnroll } from './hooks/useEnroll';
 import { useMyEnrollments } from './hooks/useMyEnrollments';
 import { enrollmentErrorMessage } from './labels';
@@ -53,9 +54,9 @@ interface ChipInfo {
 }
 
 function chipFor(item: ChipInfo) {
-  if (item.status === 'CONFIRMED') return <Chip size="small" color="success" label="확정" />;
-  if (item.status === 'WAITING') return <Chip size="small" color="warning" label={`대기 ${item.waitingNumber}번`} />;
-  return <Chip size="small" label="수료" />;
+  if (item.status === 'CONFIRMED') return <StatusChip tone="success" label="확정" />;
+  if (item.status === 'WAITING') return <StatusChip tone="warning" label={`대기 ${item.waitingNumber}번`} />;
+  return <StatusChip tone="primary" label="수료" />;
 }
 
 /** 회차 한 줄의 신청 영역. EnrollmentStatusProvider 안에서 쓴다. */
@@ -82,7 +83,13 @@ export function EnrollButton({ sessionId, startDate, sessionStatus, courseStatus
       );
     }
     return (
-      <Button size="small" component={RouterLink} to="/login" state={{ from: location.pathname + location.search }}>
+      <Button
+        size="small"
+        variant="outlined"
+        component={RouterLink}
+        to="/login"
+        state={{ from: location.pathname + location.search }}
+      >
         로그인 후 신청
       </Button>
     );
@@ -126,14 +133,14 @@ export function EnrollButton({ sessionId, startDate, sessionStatus, courseStatus
         </Button>
       )}
       {success && (
-        <Alert severity="success" sx={{ py: 0 }}>
+        <Typography variant="caption" color="success.main" role="status">
           {success}
-        </Alert>
+        </Typography>
       )}
       {errorText && (
-        <Alert severity="error" sx={{ py: 0 }}>
+        <Typography variant="caption" color="error" role="alert">
           {errorText}
-        </Alert>
+        </Typography>
       )}
     </Stack>
   );

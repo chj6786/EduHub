@@ -41,7 +41,8 @@ export const theme = createTheme({
     MuiMenu: { styleOverrides: { paper: { border: 'none', borderRadius: 10 } } },
     MuiTableCell: {
       styleOverrides: {
-        root: ({ theme: t }) => ({ borderBottom: `1px solid ${t.palette.divider}` }),
+        // 칸 안 줄바꿈을 막아 좁은 화면에서 글자가 세로로 쌓이지 않고 표가 가로로 스크롤되게 한다(UI-06).
+        root: ({ theme: t }) => ({ borderBottom: `1px solid ${t.palette.divider}`, whiteSpace: 'nowrap' }),
         head: ({ theme: t }) => ({
           fontSize: 12,
           fontWeight: 600,

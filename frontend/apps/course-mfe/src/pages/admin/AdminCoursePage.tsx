@@ -1,15 +1,14 @@
 import {
+  Box,
   Button,
-  Chip,
-  Container,
   FormControl,
   InputLabel,
   MenuItem,
+  Paper,
   Select,
   Snackbar,
   Stack,
   TextField,
-  Typography,
 } from '@mui/material';
 import { type FormEvent, useState } from 'react';
 import AdminCourseTable from '../../components/admin/AdminCourseTable';
@@ -17,6 +16,7 @@ import CourseFormDialog from '../../components/admin/CourseFormDialog';
 import CourseSessionPanel from '../../components/admin/CourseSessionPanel';
 import { CATEGORIES } from '../../constants/categories';
 import { useCourseAdminActions } from '../../hooks/useCourseAdminActions';
+import { PageHeader } from '../../shared/ui/PageHeader';
 
 /**
  * 관리자 과정·회차 관리 화면 (FR-03). 목록에서 과정을 고르면 아래에 상세와 회차 관리가 열린다.
@@ -43,71 +43,71 @@ export default function AdminCoursePage() {
   };
 
   return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1 }}>
-        <Typography variant="h5" component="h1" sx={{ flex: 1 }}>
-          과정 관리
-        </Typography>
-        <Button variant="contained" onClick={() => setCreateOpen(true)}>
-          과정 등록
-        </Button>
-      </Stack>
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 2 }}>
-        <Chip size="small" label="관리자" color="primary" variant="outlined" />
-      </Stack>
-
-      <Stack
-        component="form"
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={2}
-        sx={{ mb: 2 }}
-        onSubmit={handleSearch}
-      >
-        <TextField
-          label="과정명"
-          size="small"
-          value={keywordInput}
-          onChange={(e) => setKeywordInput(e.target.value)}
-          sx={{ flex: 1 }}
-        />
-        <FormControl size="small" sx={{ minWidth: 140 }}>
-          <InputLabel id="admin-category-label">분류</InputLabel>
-          <Select
-            labelId="admin-category-label"
-            label="분류"
-            value={category}
-            onChange={(e) => {
-              setCategory(e.target.value);
-              setPage(0);
-            }}
-          >
-            <MenuItem value="">전체</MenuItem>
-            {CATEGORIES.map((c) => (
-              <MenuItem key={c} value={c}>
-                {c}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
-        <Button type="submit" variant="outlined">
-          검색
-        </Button>
-      </Stack>
-
-      <AdminCourseTable
-        refreshKey={listVersion}
-        keyword={keyword}
-        category={category}
-        page={page}
-        size={size}
-        selectedId={selectedId}
-        onSelect={setSelectedId}
-        onPageChange={setPage}
-        onSizeChange={(newSize) => {
-          setSize(newSize);
-          setPage(0);
-        }}
+    <Box>
+      <PageHeader
+        overline="ADMIN"
+        title="과정 관리"
+        actions={
+          <Button variant="contained" onClick={() => setCreateOpen(true)}>
+            과정 등록
+          </Button>
+        }
       />
+
+      <Paper sx={{ p: 2 }}>
+        <Stack
+          component="form"
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={2}
+          sx={{ mb: 2 }}
+          onSubmit={handleSearch}
+        >
+          <TextField
+            label="과정명"
+            size="small"
+            value={keywordInput}
+            onChange={(e) => setKeywordInput(e.target.value)}
+            sx={{ flex: 1 }}
+          />
+          <FormControl size="small" sx={{ minWidth: 140 }}>
+            <InputLabel id="admin-category-label">분류</InputLabel>
+            <Select
+              labelId="admin-category-label"
+              label="분류"
+              value={category}
+              onChange={(e) => {
+                setCategory(e.target.value);
+                setPage(0);
+              }}
+            >
+              <MenuItem value="">전체</MenuItem>
+              {CATEGORIES.map((c) => (
+                <MenuItem key={c} value={c}>
+                  {c}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+          <Button type="submit" variant="outlined">
+            검색
+          </Button>
+        </Stack>
+
+        <AdminCourseTable
+          refreshKey={listVersion}
+          keyword={keyword}
+          category={category}
+          page={page}
+          size={size}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          onPageChange={setPage}
+          onSizeChange={(newSize) => {
+            setSize(newSize);
+            setPage(0);
+          }}
+        />
+      </Paper>
 
       {selectedId !== null && (
         <Stack sx={{ mt: 3 }}>
@@ -145,6 +145,6 @@ export default function AdminCoursePage() {
         message={notice}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       />
-    </Container>
+    </Box>
   );
 }

@@ -17,3 +17,13 @@ export function todayString(now: Date = new Date()): string {
   });
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
+
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+/** 'YYYY-MM-DD'를 '2026.12.10 (목)' 형식으로 바꾼다. 형식이 다르면 원본을 그대로 돌려준다. */
+export function formatKoreanDate(yyyyMmDd?: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(yyyyMmDd ?? '');
+  if (!m) return yyyyMmDd ?? '';
+  const day = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).getUTCDay();
+  return `${m[1]}.${m[2]}.${m[3]} (${WEEKDAYS[day]})`;
+}

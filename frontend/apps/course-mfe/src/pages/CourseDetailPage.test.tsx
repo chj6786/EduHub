@@ -37,7 +37,7 @@ describe('CourseDetailPage', () => {
 
     render(<CourseDetailPage courseId={1} onBack={vi.fn()} />);
 
-    expect(screen.getByRole('heading', { name: 'JPA 기초' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^JPA 기초/ })).toBeInTheDocument();
     expect(screen.getByText('JPA 입문 과정')).toBeInTheDocument();
     expect(useCourseDetailMock).toHaveBeenCalledWith(1, 0);
 
@@ -45,7 +45,7 @@ describe('CourseDetailPage', () => {
     // 머리글 1행 + 회차 2행
     expect(rows).toHaveLength(3);
     const first = within(rows[1]);
-    expect(first.getByRole('cell', { name: '2026-12-01' })).toBeInTheDocument();
+    expect(first.getByRole('cell', { name: '2026.12.01 (화)' })).toBeInTheDocument();
     expect(first.getByRole('cell', { name: '본사 3층' })).toBeInTheDocument();
     expect(first.getByRole('cell', { name: '20' })).toBeInTheDocument();
     expect(first.getByRole('cell', { name: '15' })).toBeInTheDocument();

@@ -3,3 +3,8 @@ export const STATUS_LABELS: Record<string, string> = {
   OPEN: '운영중',
   CLOSED: '종료',
 };
+
+/** 운영중은 outlineSuccess, 종료는 neutral (UI-06). */
+export function statusTone(status?: string): 'outlineSuccess' | 'neutral' {
+  return status === 'OPEN' ? 'outlineSuccess' : 'neutral';
+}

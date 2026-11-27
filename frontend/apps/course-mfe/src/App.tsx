@@ -23,7 +23,9 @@ function NavButton({ to, active, children }: { to: string; active: boolean; chil
       sx={{
         height: 64,
         borderRadius: 0,
-        px: 2,
+        px: { xs: 1.25, sm: 2 },
+        flexShrink: 0,
+        whiteSpace: 'nowrap',
         color: active ? 'primary.main' : 'text.secondary',
         borderBottom: '3px solid',
         borderBottomColor: active ? 'primary.main' : 'transparent',
@@ -53,7 +55,15 @@ function TopBar() {
         <Box
           component={RouterLink}
           to="/courses"
-          sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'text.primary', textDecoration: 'none', mr: 3 }}
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1,
+            color: 'text.primary',
+            textDecoration: 'none',
+            mr: { xs: 1, sm: 3 },
+            flexShrink: 0,
+          }}
         >
           <Box
             aria-hidden
@@ -71,26 +81,38 @@ function TopBar() {
           >
             E
           </Box>
-          <Typography variant="h6" component="span" sx={{ fontWeight: 800 }}>
+          <Typography variant="h6" component="span" sx={{ fontWeight: 800, display: { xs: 'none', sm: 'inline' } }}>
             EduHub
           </Typography>
         </Box>
-        <NavButton to="/courses" active={pathname.startsWith('/courses')}>
-          교육과정
-        </NavButton>
-        {user && (
-          <NavButton to="/my/enrollments" active={pathname.startsWith('/my')}>
-            내 신청 내역
+        {/* 좁은 화면에서는 메뉴가 줄바꿈되지 않고 가로로 스크롤된다. */}
+        <Box
+          component="nav"
+          sx={{
+            display: 'flex',
+            minWidth: 0,
+            overflowX: 'auto',
+            scrollbarWidth: 'none',
+            '&::-webkit-scrollbar': { display: 'none' },
+          }}
+        >
+          <NavButton to="/courses" active={pathname.startsWith('/courses')}>
+            교육과정
           </NavButton>
-        )}
-        {user?.role === 'ADMIN' && (
-          <NavButton to="/admin" active={pathname.startsWith('/admin')}>
-            과정 관리
-          </NavButton>
-        )}
+          {user && (
+            <NavButton to="/my/enrollments" active={pathname.startsWith('/my')}>
+              내 신청 내역
+            </NavButton>
+          )}
+          {user?.role === 'ADMIN' && (
+            <NavButton to="/admin" active={pathname.startsWith('/admin')}>
+              과정 관리
+            </NavButton>
+          )}
+        </Box>
         <Box sx={{ flex: 1 }} />
         {user ? (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexShrink: 0, ml: 1 }}>
             <Box sx={{ display: { xs: 'none', sm: 'block' }, textAlign: 'right' }}>
               <Typography variant="body2" sx={{ fontWeight: 700, lineHeight: 1.3 }}>
                 {displayName}
@@ -115,7 +137,11 @@ function TopBar() {
             >
               {displayName.charAt(0)}
             </Box>
-            <Button color="inherit" onClick={handleLogout} sx={{ color: 'text.secondary' }}>
+            <Button
+              color="inherit"
+              onClick={handleLogout}
+              sx={{ color: 'text.secondary', whiteSpace: 'nowrap', flexShrink: 0, minWidth: 'auto' }}
+            >
               로그아웃
             </Button>
           </Box>
