@@ -1,9 +1,4 @@
-import type {
-  CourseDetailResponse,
-  CourseRequest,
-  SessionRequest,
-  SessionResponse,
-} from '@eduhub/api-client';
+import type { CourseDetailResponse, CourseRequest, SessionRequest, SessionResponse } from '@eduhub/api-client';
 import { useCallback, useMemo, useState } from 'react';
 import { courseAdminApi } from '../api/courseAdminApi';
 import { toApiError } from '../shared/apiError';

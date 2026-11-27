@@ -8,6 +8,11 @@
   "scripts": {
     "generate:api": "npm run generate:api -w packages/api-client",
     "dev:course": "npm run dev -w apps/course-mfe",
-    "test": "npm test --workspaces --if-present"
+    "test": "npm test --workspaces --if-present",
+    "format": "prettier --write \"apps/**/src/**/*.{ts,tsx}\"",
+    "format:check": "prettier --check \"apps/**/src/**/*.{ts,tsx}\""
+  },
+  "devDependencies": {
+    "prettier": "3.10.1"
   }
 }

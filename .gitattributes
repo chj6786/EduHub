@@ -2,3 +2,5 @@
 **/gradlew text eol=lf
 *.bat text eol=crlf
 *.jar binary
+# 셸 스크립트(훅)는 Windows에서도 LF로 체크아웃한다. CRLF면 bash 훅이 조용히 실패한다.
+*.sh text eol=lf
