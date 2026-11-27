@@ -1,6 +1,5 @@
 package com.example.eduhub.enrollment.application;
 
-import com.example.eduhub.common.error.ConflictException;
 import com.example.eduhub.common.error.NotFoundException;
 import com.example.eduhub.course.domain.CourseSession;
 import com.example.eduhub.course.domain.CourseSessionRepository;
@@ -9,8 +8,6 @@ import com.example.eduhub.enrollment.domain.Enrollment;
 import com.example.eduhub.enrollment.domain.EnrollmentRepository;
 import com.example.eduhub.enrollment.domain.EnrollmentStatus;
 import com.example.eduhub.enrollment.domain.RosterRow;
-import java.time.Clock;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -24,22 +21,18 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 회차 명단 조회와 수료 처리 (FR-08). 수료는 회차 행 락 안에서 처리하고(NFR-01) 확정 인원 카운터는 바꾸지 않는다 (D-26).
  *
- * <p>종료된 회차도 수료 처리할 수 있다 (설계 3.2절). 시작일이 오늘보다 뒤면 SESSION_NOT_STARTED (D-24).
+ * <p>회차 시작일·상태와 관계없이(시작 전·종료된 회차 포함) 확정자를 수료 처리할 수 있다 (D-36).
  */
 @Service
 public class RosterService {
 
   private final CourseSessionRepository courseSessionRepository;
   private final EnrollmentRepository enrollmentRepository;
-  private final Clock clock;
 
   public RosterService(
-      CourseSessionRepository courseSessionRepository,
-      EnrollmentRepository enrollmentRepository,
-      Clock clock) {
+      CourseSessionRepository courseSessionRepository, EnrollmentRepository enrollmentRepository) {
     this.courseSessionRepository = courseSessionRepository;
     this.enrollmentRepository = enrollmentRepository;
-    this.clock = clock;
   }
 
   /** 회차 조회, 과정 제목 지연 로딩, 명단 조회 (FR-08, D-27). 락 없음. */
@@ -73,17 +66,14 @@ public class RosterService {
         waiting);
   }
 
-  /** 여러 명을 수료 처리한다. 되는 사람만 처리하고 안 되는 사람은 사유를 돌려준다 (FR-08, D-24, D-25). */
+  /** 여러 명을 수료 처리한다. 되는 사람만 처리하고 안 되는 사람은 사유를 돌려준다 (FR-08, D-25, D-36). */
   @Transactional
   public CompletionResult complete(Long sessionId, CompletionRequest request) {
     CourseSession session =
         courseSessionRepository
             .findByIdForUpdate(sessionId)
             .orElseThrow(() -> new NotFoundException("회차를 찾을 수 없습니다. id=" + sessionId));
-    if (session.getStartDate().isAfter(LocalDate.now(clock))) {
-      throw new ConflictException(
-          "SESSION_NOT_STARTED", "아직 시작하지 않은 회차는 수료 처리할 수 없습니다. id=" + sessionId);
-    }
+    // D-36: 회차 시작일·상태와 관계없이 확정자를 수료 처리한다.
 
     Set<Long> employeeIds = new LinkedHashSet<Long>(request.getEmployeeIds());
     Map<Long, Enrollment> byEmployee = new HashMap<Long, Enrollment>();

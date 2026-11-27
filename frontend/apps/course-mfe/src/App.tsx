@@ -21,15 +21,15 @@ function NavButton({ to, active, children }: { to: string; active: boolean; chil
       to={to}
       color="inherit"
       sx={{
-        height: 64,
-        borderRadius: 0,
-        px: { xs: 1.25, sm: 2 },
+        height: 32,
+        borderRadius: 999,
+        px: { xs: 1.5, sm: 2 },
+        mx: 0.25,
         flexShrink: 0,
         whiteSpace: 'nowrap',
-        color: active ? 'primary.main' : 'text.secondary',
-        borderBottom: '3px solid',
-        borderBottomColor: active ? 'primary.main' : 'transparent',
-        '&:hover': { backgroundColor: 'transparent', color: 'primary.main' },
+        color: active ? 'primary.main' : 'rgba(255,255,255,0.7)',
+        bgcolor: active ? '#F2F4F3' : 'transparent',
+        '&:hover': { bgcolor: active ? '#F2F4F3' : 'rgba(255,255,255,0.1)', color: active ? 'primary.main' : '#fff' },
       }}
     >
       {children}
@@ -50,38 +50,20 @@ function TopBar() {
   const displayName = user ? (user.name ?? user.employeeNo ?? '') : '';
 
   return (
-    <AppBar position="static">
-      <Toolbar sx={{ minHeight: 64, height: 64, px: { xs: 2, sm: 3 } }}>
+    <AppBar
+      position="static"
+      sx={{ bgcolor: 'primary.main', color: '#fff', boxShadow: 'none', border: 'none', borderRadius: 0 }}
+    >
+      <Toolbar sx={{ minHeight: 56, height: 56, px: { xs: 2, sm: 3 } }}>
         <Box
           component={RouterLink}
           to="/courses"
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1,
-            color: 'text.primary',
-            textDecoration: 'none',
-            mr: { xs: 1, sm: 3 },
-            flexShrink: 0,
-          }}
+          sx={{ color: '#fff', textDecoration: 'none', mr: { xs: 1.5, sm: 3 }, flexShrink: 0 }}
         >
-          <Box
-            aria-hidden
-            sx={{
-              width: 32,
-              height: 32,
-              borderRadius: '8px',
-              background: 'linear-gradient(135deg,#6366F1,#4F46E5)',
-              color: '#fff',
-              fontWeight: 800,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
+          <Typography
+            component="span"
+            sx={{ fontFamily: '"Gowun Batang", serif', fontWeight: 700, fontSize: 20, color: '#fff' }}
           >
-            E
-          </Box>
-          <Typography variant="h6" component="span" sx={{ fontWeight: 800, display: { xs: 'none', sm: 'inline' } }}>
             EduHub
           </Typography>
         </Box>
@@ -90,6 +72,7 @@ function TopBar() {
           component="nav"
           sx={{
             display: 'flex',
+            alignItems: 'center',
             minWidth: 0,
             overflowX: 'auto',
             scrollbarWidth: 'none',
@@ -114,11 +97,11 @@ function TopBar() {
         {user ? (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexShrink: 0, ml: 1 }}>
             <Box sx={{ display: { xs: 'none', sm: 'block' }, textAlign: 'right' }}>
-              <Typography variant="body2" sx={{ fontWeight: 700, lineHeight: 1.3 }}>
+              <Typography variant="body2" sx={{ fontWeight: 600, lineHeight: 1.3, color: '#fff' }}>
                 {displayName}
               </Typography>
-              <Typography variant="caption" color="text.secondary" component="div" sx={{ lineHeight: 1.3 }}>
-                {`${user.employeeNo} · ${user.role === 'ADMIN' ? '관리자' : '사원'}`}
+              <Typography variant="caption" component="div" sx={{ lineHeight: 1.3, color: 'rgba(255,255,255,0.6)' }}>
+                {`${user.employeeNo}, ${user.role === 'ADMIN' ? '관리자' : '사원'}`}
               </Typography>
             </Box>
             <Box
@@ -127,9 +110,9 @@ function TopBar() {
                 width: 32,
                 height: 32,
                 borderRadius: '50%',
-                bgcolor: 'primary.light',
-                color: 'primary.main',
-                fontWeight: 700,
+                border: '1px solid #fff',
+                color: '#fff',
+                fontWeight: 600,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -140,13 +123,22 @@ function TopBar() {
             <Button
               color="inherit"
               onClick={handleLogout}
-              sx={{ color: 'text.secondary', whiteSpace: 'nowrap', flexShrink: 0, minWidth: 'auto' }}
+              sx={{ color: 'rgba(255,255,255,0.7)', whiteSpace: 'nowrap', flexShrink: 0, minWidth: 'auto' }}
             >
               로그아웃
             </Button>
           </Box>
         ) : (
-          <Button variant="contained" component={RouterLink} to="/login">
+          <Button
+            variant="outlined"
+            component={RouterLink}
+            to="/login"
+            sx={{
+              color: '#fff',
+              borderColor: '#fff',
+              '&:hover': { borderColor: '#fff', bgcolor: 'rgba(255,255,255,0.1)' },
+            }}
+          >
             로그인
           </Button>
         )}
@@ -209,7 +201,7 @@ export default function App() {
   return (
     <>
       <TopBar />
-      <Container maxWidth={false} sx={{ maxWidth: 1100, mx: 'auto', py: 5, px: { xs: 2, sm: 3 } }}>
+      <Container maxWidth={false} sx={{ maxWidth: 1040, mx: 'auto', py: { xs: 3, md: 6 }, px: { xs: 2, sm: 3 } }}>
         <Routes>
           <Route path="/" element={<Navigate to="/courses" replace />} />
           <Route path="/login" element={<LoginPage />} />

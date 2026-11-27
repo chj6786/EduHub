@@ -82,7 +82,9 @@ export default function SessionFormDialog({ open, mode, initialValues, onSubmit,
   return (
     <Dialog open={open} onClose={submitting ? undefined : onClose} maxWidth="xs" fullWidth>
       <Box component="form" noValidate onSubmit={handleSubmit}>
-        <DialogTitle sx={{ fontWeight: 700 }}>{mode === 'create' ? '회차 등록' : '회차 수정'}</DialogTitle>
+        <DialogTitle component="h2" variant="h5">
+          {mode === 'create' ? '회차 등록' : '회차 수정'}
+        </DialogTitle>
         <DialogContent>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             {formError && <Alert severity="error">{formError}</Alert>}

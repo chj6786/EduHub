@@ -255,9 +255,9 @@ describe('App', () => {
     const first = setup('/courses/7');
     expect(await screen.findByRole('button', { name: '신청' })).toBeEnabled();
     expect(screen.getAllByRole('button', { name: '신청 마감' })).toHaveLength(1);
-    const rows = screen.getAllByRole('row');
-    expect(within(rows[1]).getByRole('button', { name: '신청' })).toBeEnabled();
-    expect(within(rows[2]).getByRole('button', { name: '신청 마감' })).toBeDisabled();
+    const rows = screen.getAllByRole('listitem');
+    expect(within(rows[0]).getByRole('button', { name: '신청' })).toBeEnabled();
+    expect(within(rows[1]).getByRole('button', { name: '신청 마감' })).toBeDisabled();
     first.unmount();
 
     // 과정 CLOSED: 회차가 OPEN이어도 모두 마감

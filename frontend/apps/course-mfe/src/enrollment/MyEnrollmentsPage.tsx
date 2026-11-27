@@ -5,13 +5,7 @@ import {
   Button,
   CircularProgress,
   Link,
-  Table,
-  TableBody,
-  TableCell,
   Paper,
-  TableContainer,
-  TableHead,
-  TableRow,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
@@ -20,9 +14,10 @@ import { useState } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import ConfirmDialog from '../shared/ConfirmDialog';
 import { toApiError } from '../shared/apiError';
-import { formatKoreanDate, todayString } from '../shared/date';
+import { todayString } from '../shared/date';
 import { EmptyState } from '../shared/ui/EmptyState';
 import { PageHeader } from '../shared/ui/PageHeader';
+import { SessionDateBlock } from '../shared/ui/SessionDateBlock';
 import { StatusChip } from '../shared/ui/StatusChip';
 import { useCancelEnrollment } from './hooks/useCancelEnrollment';
 import { useMyEnrollments } from './hooks/useMyEnrollments';
@@ -78,7 +73,7 @@ export default function MyEnrollmentsPage() {
 
   return (
     <>
-      <PageHeader overline="MY ENROLLMENTS" title="내 신청 내역" />
+      <PageHeader title="내 신청 내역" />
 
       <ToggleButtonGroup
         exclusive
@@ -90,7 +85,11 @@ export default function MyEnrollmentsPage() {
           mb: 2,
           flexWrap: 'wrap',
           bgcolor: 'background.paper',
-          '& .MuiToggleButton-root': { borderRadius: '999px', px: 2 },
+          '& .MuiToggleButton-root': {
+            px: 2,
+            color: 'text.primary',
+            '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'primary.main', color: '#fff' },
+          },
         }}
       >
         <ToggleButton value="ALL">전체</ToggleButton>
@@ -114,69 +113,74 @@ export default function MyEnrollmentsPage() {
       ) : error ? (
         <Alert severity="error">신청 내역을 불러오지 못했습니다. ({error.message})</Alert>
       ) : data.length === 0 ? (
-        <EmptyState title="신청 내역이 없습니다." />
+        <EmptyState
+          title="신청 내역이 없습니다."
+          action={
+            <Button variant="contained" component={RouterLink} to="/courses">
+              교육과정 둘러보기
+            </Button>
+          }
+        />
       ) : (
-        <TableContainer component={Paper}>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>과정</TableCell>
-                <TableCell width={110}>시작일</TableCell>
-                <TableCell>장소</TableCell>
-                <TableCell width={110}>상태</TableCell>
-                <TableCell width={100} />
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {data.map((item) => (
-                <TableRow key={item.enrollmentId}>
-                  <TableCell>
-                    <Link
-                      component={RouterLink}
-                      to={`/courses/${item.courseId}`}
-                      underline="hover"
-                      sx={{ fontWeight: 600 }}
-                    >
-                      {item.courseTitle}
-                    </Link>
-                    {item.sessionStatus === 'CLOSED' && (
-                      <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
-                        ({sessionStatusLabel(item.sessionStatus)})
-                      </Typography>
-                    )}
-                  </TableCell>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatKoreanDate(item.sessionStartDate)}</TableCell>
-                  <TableCell>{item.sessionPlace}</TableCell>
-                  <TableCell>
-                    <StatusChip
-                      tone={
-                        item.status === 'CONFIRMED'
-                          ? 'success'
-                          : item.status === 'WAITING'
-                            ? 'warning'
-                            : item.status === 'COMPLETED'
-                              ? 'primary'
-                              : 'neutral'
-                      }
-                      label={
-                        item.status === 'WAITING'
-                          ? `${enrollmentStatusLabel(item.status)} ${item.waitingNumber}번`
-                          : enrollmentStatusLabel(item.status)
-                      }
-                    />
-                  </TableCell>
-                  <TableCell>
-                    {canCancel(item) && (
-                      <Button size="small" variant="outlined" color="error" onClick={() => setTarget(item)}>
-                        취소
-                      </Button>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+        <Paper component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+          {data.map((item) => (
+            <Box
+              component="li"
+              key={item.enrollmentId}
+              sx={{
+                display: 'flex',
+                flexWrap: { xs: 'wrap', sm: 'nowrap' },
+                alignItems: 'center',
+                gap: 2,
+                p: 2,
+                '&:not(:last-child)': { borderBottom: '1px solid', borderColor: 'divider' },
+              }}
+            >
+              <SessionDateBlock date={item.sessionStartDate ?? ''} size="md" />
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Link
+                  component={RouterLink}
+                  to={`/courses/${item.courseId}`}
+                  underline="hover"
+                  sx={{ fontWeight: 600, color: 'text.primary', '&:hover': { color: 'primary.main' } }}
+                >
+                  {item.courseTitle}
+                </Link>
+                {item.sessionStatus === 'CLOSED' && (
+                  <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1 }}>
+                    ({sessionStatusLabel(item.sessionStatus)})
+                  </Typography>
+                )}
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
+                  {item.sessionPlace}
+                </Typography>
+              </Box>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexShrink: 0 }}>
+                <StatusChip
+                  tone={
+                    item.status === 'CONFIRMED'
+                      ? 'confirmed'
+                      : item.status === 'WAITING'
+                        ? 'waiting'
+                        : item.status === 'COMPLETED'
+                          ? 'completed'
+                          : 'muted'
+                  }
+                  label={
+                    item.status === 'WAITING'
+                      ? `${enrollmentStatusLabel(item.status)} ${item.waitingNumber}번`
+                      : enrollmentStatusLabel(item.status)
+                  }
+                />
+                {canCancel(item) && (
+                  <Button size="small" variant="outlined" color="error" onClick={() => setTarget(item)}>
+                    취소
+                  </Button>
+                )}
+              </Box>
+            </Box>
+          ))}
+        </Paper>
       )}
 
       <ConfirmDialog

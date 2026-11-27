@@ -1,30 +1,18 @@
 import type { CourseDetailResponse, SessionResponse } from '@eduhub/api-client';
-import {
-  Alert,
-  Box,
-  Button,
-  CircularProgress,
-  Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-} from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Paper, SvgIcon, Typography } from '@mui/material';
 import type { ReactNode } from 'react';
 import { STATUS_LABELS } from '../constants/status';
 import { useCourseDetail } from '../hooks/useCourseDetail';
-import { formatKoreanDate } from '../shared/date';
 import { EmptyState } from '../shared/ui/EmptyState';
 import { PageHeader } from '../shared/ui/PageHeader';
 import { SectionHeader } from '../shared/ui/SectionHeader';
+import { SessionDateBlock } from '../shared/ui/SessionDateBlock';
 import { StatusChip } from '../shared/ui/StatusChip';
 
 export interface CourseDetailPageProps {
   courseId: number;
   onBack: () => void;
-  /** 회차 행마다 "신청" 열에 그릴 내용. 신청 기능은 enrollment/가 App.tsx에서 꽂는다(D-31). 없으면 열을 만들지 않는다. */
+  /** 회차 줄마다 오른쪽에 그릴 내용. 신청 기능은 enrollment/가 App.tsx에서 꽂는다(D-31). 없으면 그리지 않는다. */
   renderSessionAction?: (session: SessionResponse, course: CourseDetailResponse) => ReactNode;
   /** 값이 바뀌면 상세를 조용히 다시 불러온다(화면은 그대로 두고 데이터만 갱신). 신청 뒤 남은 자리 갱신에 쓴다. */
   reloadKey?: number;
@@ -42,12 +30,27 @@ export default function CourseDetailPage({
 
   return (
     <>
+      {/* PageHeader의 뒤로 링크와 같은 모양의 버튼(이동은 onBack이 정한다). */}
       <Button
         onClick={onBack}
-        size="small"
-        sx={{ color: 'text.secondary', mb: 1, ml: -1, display: 'flex', fontWeight: 400 }}
+        variant="text"
+        disableRipple
+        sx={{
+          color: 'text.secondary',
+          display: 'inline-flex',
+          alignItems: 'center',
+          mb: 1.5,
+          p: 0,
+          minWidth: 0,
+          fontWeight: 400,
+          fontSize: 14,
+          '&:hover': { bgcolor: 'transparent', textDecoration: 'underline' },
+        }}
       >
-        ← 과정 목록으로
+        <SvgIcon aria-hidden sx={{ fontSize: 16, mr: 0.25 }} viewBox="0 0 24 24">
+          <path d="M15.4 6.4 14 5l-7 7 7 7 1.4-1.4L9.8 12z" />
+        </SvgIcon>
+        과정 목록으로
       </Button>
 
       {loading ? (
@@ -62,63 +65,64 @@ export default function CourseDetailPage({
         data && (
           <>
             <PageHeader
-              overline={data.category}
-              title={
-                <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-                  {data.title}
-                  <StatusChip
-                    tone={data.status === 'OPEN' ? 'outlineSuccess' : 'neutral'}
-                    label={STATUS_LABELS[data.status ?? ''] ?? data.status ?? ''}
-                  />
-                </Box>
+              title={data.title ?? ''}
+              titleAddon={
+                <StatusChip
+                  tone={data.status === 'OPEN' ? 'open' : 'muted'}
+                  label={STATUS_LABELS[data.status ?? ''] ?? data.status ?? ''}
+                />
               }
-              subtitle={data.description && <Box sx={{ whiteSpace: 'pre-line' }}>{data.description}</Box>}
+              meta={[
+                { label: '분류', value: data.category },
+                { label: '회차', value: `${sessions.length}개` },
+              ]}
+              description={data.description && <Box sx={{ whiteSpace: 'pre-line' }}>{data.description}</Box>}
             />
 
             <SectionHeader title="회차" count={sessions.length} />
             {sessions.length === 0 ? (
               <EmptyState title="등록된 회차가 없습니다." />
             ) : (
-              <TableContainer component={Paper}>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell width={120}>시작일</TableCell>
-                      <TableCell>장소</TableCell>
-                      <TableCell width={80} align="right">
-                        정원
-                      </TableCell>
-                      <TableCell width={100} align="right">
-                        남은 자리
-                      </TableCell>
-                      <TableCell width={100}>상태</TableCell>
-                      {renderSessionAction && <TableCell width={160}>신청</TableCell>}
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {sessions.map((session) => (
-                      <TableRow key={session.id}>
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatKoreanDate(session.startDate)}</TableCell>
-                        <TableCell>{session.place}</TableCell>
-                        <TableCell align="right">{session.capacity}</TableCell>
-                        <TableCell
-                          align="right"
-                          sx={session.remainingSeats === 0 ? { color: 'error.main', fontWeight: 700 } : undefined}
-                        >
-                          {session.remainingSeats}
-                        </TableCell>
-                        <TableCell>
-                          <StatusChip
-                            tone={session.status === 'OPEN' ? 'outlineSuccess' : 'neutral'}
-                            label={STATUS_LABELS[session.status ?? ''] ?? session.status ?? ''}
-                          />
-                        </TableCell>
-                        {renderSessionAction && <TableCell>{renderSessionAction(session, data)}</TableCell>}
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
+              <Paper component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+                {sessions.map((session) => (
+                  <Box
+                    component="li"
+                    key={session.id}
+                    sx={{
+                      display: 'flex',
+                      flexWrap: { xs: 'wrap', sm: 'nowrap' },
+                      alignItems: 'center',
+                      gap: 2,
+                      p: 2,
+                      '&:not(:last-child)': { borderBottom: '1px solid', borderColor: 'divider' },
+                    }}
+                  >
+                    <SessionDateBlock date={session.startDate ?? ''} size="md" />
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography sx={{ fontWeight: 600 }}>{session.place}</Typography>
+                      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25, mb: 0.75 }}>
+                        {`정원 ${session.capacity}명, `}
+                        {session.remainingSeats === 0 ? (
+                          <Box component="span" sx={{ color: 'error.main', fontWeight: 600 }}>
+                            남은 자리 없음
+                          </Box>
+                        ) : (
+                          `남은 자리 ${session.remainingSeats}`
+                        )}
+                      </Typography>
+                      <StatusChip
+                        tone={session.status === 'OPEN' ? 'open' : 'muted'}
+                        label={STATUS_LABELS[session.status ?? ''] ?? session.status ?? ''}
+                      />
+                    </Box>
+                    {renderSessionAction && (
+                      <Box sx={{ flexShrink: 0, width: { xs: '100%', sm: 'auto' } }}>
+                        {renderSessionAction(session, data)}
+                      </Box>
+                    )}
+                  </Box>
+                ))}
+              </Paper>
             )}
           </>
         )

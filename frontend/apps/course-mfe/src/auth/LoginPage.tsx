@@ -56,33 +56,18 @@ export function LoginPage() {
   };
 
   return (
-    <Paper component="form" onSubmit={handleSubmit} sx={{ maxWidth: 400, mx: 'auto', mt: { xs: 2, sm: 8 }, p: 4 }}>
+    <Paper
+      component="form"
+      onSubmit={handleSubmit}
+      sx={{ maxWidth: 400, mx: 'auto', mt: { xs: 2, sm: 8 }, p: { xs: 3, sm: 5 } }}
+    >
       <Stack spacing={2}>
-        <Box sx={{ textAlign: 'center', mb: 1 }}>
-          <Box
-            aria-hidden
-            sx={{
-              width: 48,
-              height: 48,
-              mx: 'auto',
-              mb: 2,
-              borderRadius: '12px',
-              background: 'linear-gradient(135deg,#6366F1,#4F46E5)',
-              color: '#fff',
-              fontWeight: 800,
-              fontSize: 24,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            E
-          </Box>
-          <Typography variant="h5" component="h1">
-            EduHub에 로그인
+        <Box sx={{ mb: 1 }}>
+          <Typography variant="h4" component="h1">
+            EduHub
           </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            사번과 비밀번호를 입력하세요.
+          <Typography variant="body1" color="text.secondary" sx={{ mt: 1 }}>
+            사번으로 로그인하세요
           </Typography>
         </Box>
         {expired && <Alert severity="info">로그인이 만료되었습니다. 다시 로그인해 주세요.</Alert>}

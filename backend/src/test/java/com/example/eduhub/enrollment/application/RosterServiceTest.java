@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.example.eduhub.auth.domain.Employee;
 import com.example.eduhub.auth.domain.EmployeeRole;
-import com.example.eduhub.common.error.ConflictException;
 import com.example.eduhub.common.error.NotFoundException;
 import com.example.eduhub.course.domain.Course;
 import com.example.eduhub.course.domain.CourseSession;
@@ -15,11 +14,8 @@ import com.example.eduhub.enrollment.domain.CompletionFailure;
 import com.example.eduhub.enrollment.domain.Enrollment;
 import com.example.eduhub.enrollment.domain.EnrollmentRepository;
 import com.example.eduhub.enrollment.domain.EnrollmentStatus;
-import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Collections;
 import org.junit.jupiter.api.Test;
@@ -27,12 +23,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 
-/** 회차 명단 조회와 수료 처리 서비스 (FR-08, D-24~D-27). 로컬 eduhub_test DB에서 돌고 테스트마다 롤백된다. */
+/** 회차 명단 조회와 수료 처리 서비스 (FR-08, D-25~D-27, D-36). 로컬 eduhub_test DB에서 돌고 테스트마다 롤백된다. */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 // 컨텍스트가 하나 늘 때마다 커넥션 풀이 생겨 로컬 DB 접속 한도에 닿으므로 풀을 작게 둔다.
@@ -41,21 +35,11 @@ import org.springframework.test.context.TestPropertySource;
       "spring.datasource.hikari.maximum-pool-size=2",
       "spring.datasource.hikari.minimum-idle=1"
     })
-@Import({RosterService.class, RosterServiceTest.FixedClockConfig.class})
+@Import(RosterService.class)
 class RosterServiceTest {
 
-  private static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
   private static final LocalDate TODAY = LocalDate.of(2026, 6, 10);
-  private static final LocalDateTime NOW = TODAY.atTime(9, 30);
   private static final LocalDateTime BASE = LocalDateTime.of(2026, 1, 1, 0, 0, 0);
-
-  @TestConfiguration
-  static class FixedClockConfig {
-    @Bean
-    Clock clock() {
-      return Clock.fixed(NOW.atZone(ZONE).toInstant(), ZONE);
-    }
-  }
 
   @Autowired private RosterService service;
 
@@ -191,27 +175,21 @@ class RosterServiceTest {
   }
 
   @Test
-  void complete_beforeStartDate_throwsSessionNotStarted() {
-    CourseSession session = persistSession(TODAY.plusDays(1), 5);
+  void complete_beforeStartDate_isAllowedAndKeepsCounter() {
+    // D-36: 시작 전 회차도 확정자를 수료 처리한다. D-26: 카운터는 그대로다.
+    CourseSession session = persistSession(LocalDate.now().plusDays(30), 5);
     Enrollment e = confirmed(session, 1L, 1);
-
-    assertThatThrownBy(() -> service.complete(session.getId(), request(1L)))
-        .isInstanceOfSatisfying(
-            ConflictException.class,
-            ex -> assertThat(ex.getCode()).isEqualTo("SESSION_NOT_STARTED"));
-    flushAndClear();
-
-    assertThat(statusOf(e)).isEqualTo(EnrollmentStatus.CONFIRMED);
-  }
-
-  @Test
-  void complete_onStartDate_isAllowed() {
-    CourseSession session = persistSession(TODAY, 5);
-    confirmed(session, 1L, 1);
+    entityManager.flush();
+    int countBefore = session.getConfirmedCount();
 
     CompletionResult result = service.complete(session.getId(), request(1L));
+    flushAndClear();
 
     assertThat(result.getCompleted()).containsExactly(1L);
+    assertThat(result.getFailed()).isEmpty();
+    assertThat(statusOf(e)).isEqualTo(EnrollmentStatus.COMPLETED);
+    assertThat(entityManager.find(CourseSession.class, session.getId()).getConfirmedCount())
+        .isEqualTo(countBefore);
   }
 
   @Test
@@ -243,19 +221,5 @@ class RosterServiceTest {
     assertThat(result.getCompleted()).isEqualTo(Collections.emptyList());
     assertThat(result.getFailed()).hasSize(1);
     assertThat(result.getFailed().get(0).getReason()).isEqualTo(CompletionFailure.NOT_ENROLLED);
-  }
-
-  /** D-24: 판정은 Asia/Seoul 날짜 기준이다. KST 자정 직후(UTC로는 전날)에도 시작일 당일이면 수료할 수 있다. */
-  @Test
-  void complete_justAfterKstMidnight_usesSeoulDate() {
-    Clock kstMidnight = Clock.fixed(Instant.parse("2026-06-09T15:30:00Z"), ZONE);
-    RosterService seoulService =
-        new RosterService(courseSessionRepository, enrollmentRepository, kstMidnight);
-    CourseSession session = persistSession(LocalDate.of(2026, 6, 10), 5);
-    confirmed(session, 1L, 1);
-
-    CompletionResult result = seoulService.complete(session.getId(), request(1L));
-
-    assertThat(result.getCompleted()).containsExactly(1L);
   }
 }

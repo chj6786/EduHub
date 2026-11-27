@@ -98,7 +98,9 @@ export default function CourseFormDialog({ open, mode, initialValues, onSubmit, 
   return (
     <Dialog open={open} onClose={submitting ? undefined : onClose} maxWidth="sm" fullWidth>
       <Box component="form" noValidate onSubmit={handleSubmit}>
-        <DialogTitle sx={{ fontWeight: 700 }}>{mode === 'create' ? '과정 등록' : '과정 수정'}</DialogTitle>
+        <DialogTitle component="h2" variant="h5">
+          {mode === 'create' ? '과정 등록' : '과정 수정'}
+        </DialogTitle>
         <DialogContent>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             {formError && <Alert severity="error">{formError}</Alert>}

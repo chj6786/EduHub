@@ -75,38 +75,42 @@ export default function CourseListPage({ onSelectCourse }: CourseListPageProps =
 
   return (
     <>
-      <PageHeader overline="COURSES" title="교육과정" subtitle="신청할 교육과정을 찾아보세요." />
+      <PageHeader title="교육과정" description="분류와 과정명으로 찾고, 회차를 골라 신청합니다." />
 
-      <Paper sx={{ p: 2, mb: 2 }}>
-        <Stack component="form" direction={{ xs: 'column', sm: 'row' }} spacing={2} onSubmit={handleSearch}>
-          <TextField
-            label="과정명"
-            size="small"
-            value={keywordInput}
-            onChange={(e) => setKeywordInput(e.target.value)}
-            sx={{ flex: 1 }}
-          />
-          <FormControl size="small" sx={{ minWidth: 140 }}>
-            <InputLabel id="category-label">분류</InputLabel>
-            <Select
-              labelId="category-label"
-              label="분류"
-              value={category}
-              onChange={(e) => handleCategoryChange(e.target.value)}
-            >
-              <MenuItem value="">전체</MenuItem>
-              {CATEGORIES.map((c) => (
-                <MenuItem key={c} value={c}>
-                  {c}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-          <Button type="submit" variant="contained">
-            검색
-          </Button>
-        </Stack>
-      </Paper>
+      <Stack
+        component="form"
+        direction={{ xs: 'column', sm: 'row' }}
+        spacing={2}
+        onSubmit={handleSearch}
+        sx={{ mb: 3 }}
+      >
+        <TextField
+          label="과정명"
+          size="small"
+          value={keywordInput}
+          onChange={(e) => setKeywordInput(e.target.value)}
+          sx={{ flex: 1 }}
+        />
+        <FormControl size="small" sx={{ minWidth: 140 }}>
+          <InputLabel id="category-label">분류</InputLabel>
+          <Select
+            labelId="category-label"
+            label="분류"
+            value={category}
+            onChange={(e) => handleCategoryChange(e.target.value)}
+          >
+            <MenuItem value="">전체</MenuItem>
+            {CATEGORIES.map((c) => (
+              <MenuItem key={c} value={c}>
+                {c}
+              </MenuItem>
+            ))}
+          </Select>
+        </FormControl>
+        <Button type="submit" variant="contained">
+          검색
+        </Button>
+      </Stack>
 
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
@@ -122,7 +126,7 @@ export default function CourseListPage({ onSelectCourse }: CourseListPageProps =
         !error && (
           <>
             {courses.length === 0 ? (
-              <EmptyState title="조건에 맞는 교육과정이 없습니다" />
+              <EmptyState title="조건에 맞는 교육과정이 없습니다" description="검색어를 줄이거나 분류를 바꿔 보세요." />
             ) : (
               <TableContainer component={Paper}>
                 <Table size="small">
@@ -139,17 +143,20 @@ export default function CourseListPage({ onSelectCourse }: CourseListPageProps =
                         key={course.id}
                         hover
                         tabIndex={onSelectCourse ? 0 : undefined}
-                        sx={onSelectCourse ? { cursor: 'pointer' } : undefined}
+                        sx={{
+                          '&:last-child td': { borderBottom: 0 },
+                          ...(onSelectCourse ? { cursor: 'pointer' } : {}),
+                        }}
                         onClick={() => course.id != null && onSelectCourse?.(course.id)}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' && course.id != null) onSelectCourse?.(course.id);
                         }}
                       >
-                        <TableCell>{course.title}</TableCell>
-                        <TableCell>{course.category}</TableCell>
+                        <TableCell sx={{ color: 'text.primary', fontWeight: 600 }}>{course.title}</TableCell>
+                        <TableCell sx={{ color: 'text.secondary' }}>{course.category}</TableCell>
                         <TableCell>
                           <StatusChip
-                            tone={course.status === 'OPEN' ? 'outlineSuccess' : 'neutral'}
+                            tone={course.status === 'OPEN' ? 'open' : 'muted'}
                             label={STATUS_LABELS[course.status ?? ''] ?? course.status ?? ''}
                           />
                         </TableCell>

@@ -55,6 +55,11 @@ function LocationProbe() {
   return <div data-testid="loc">{loc.pathname + loc.search}</div>;
 }
 
+// 내역 한 줄(li)은 이름이 없어서, 과정 링크 이름으로 찾는다.
+function itemOf(title: RegExp) {
+  return screen.getAllByRole('listitem').find((li) => within(li).queryByRole('link', { name: title }))!;
+}
+
 function setup(url = '/my/enrollments') {
   return render(
     <MemoryRouter initialEntries={[url]}>
@@ -80,14 +85,13 @@ describe('MyEnrollmentsPage', () => {
   it('과정 제목은 상세 링크이고 대기는 순번을 보여 준다', () => {
     setup();
     expect(screen.getByRole('link', { name: 'JPA 기초' })).toHaveAttribute('href', '/courses/7');
-    const waitingRow = screen.getByRole('row', { name: /Spring 심화/ });
+    const waitingRow = itemOf(/Spring 심화/);
     expect(within(waitingRow).getByText('대기 2번')).toBeInTheDocument();
   });
 
   it('취소 버튼은 확정·대기이고 회차가 열려 있으며 시작일이 오늘 이후일 때만 보인다', () => {
     setup();
-    const hasCancel = (title: RegExp) =>
-      within(screen.getByRole('row', { name: title })).queryByRole('button', { name: '취소' }) !== null;
+    const hasCancel = (title: RegExp) => within(itemOf(title)).queryByRole('button', { name: '취소' }) !== null;
 
     expect(hasCancel(/JPA 기초/)).toBe(true);
     expect(hasCancel(/Spring 심화/)).toBe(true);
@@ -125,7 +129,7 @@ describe('MyEnrollmentsPage', () => {
     cancelFn.mockResolvedValue({ id: 1, status: 'CANCELLED' });
     setup();
 
-    await userEvent.click(within(screen.getByRole('row', { name: /JPA 기초/ })).getByRole('button', { name: '취소' }));
+    await userEvent.click(within(itemOf(/JPA 기초/)).getByRole('button', { name: '취소' }));
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText(/확정자가 취소하면 대기 1순위가 자동 확정됩니다/)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: '신청 취소' }));
@@ -139,7 +143,7 @@ describe('MyEnrollmentsPage', () => {
     cancelFn.mockRejectedValue(new ApiError('이미 취소된 신청입니다.', 'ALREADY_CANCELLED'));
     setup();
 
-    await userEvent.click(within(screen.getByRole('row', { name: /JPA 기초/ })).getByRole('button', { name: '취소' }));
+    await userEvent.click(within(itemOf(/JPA 기초/)).getByRole('button', { name: '취소' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '신청 취소' }));
 
     expect(await screen.findByText('이미 취소된 신청입니다.')).toBeInTheDocument();
@@ -148,7 +152,7 @@ describe('MyEnrollmentsPage', () => {
 
   it('확인 창에서 닫으면 취소하지 않는다', async () => {
     setup();
-    await userEvent.click(within(screen.getByRole('row', { name: /JPA 기초/ })).getByRole('button', { name: '취소' }));
+    await userEvent.click(within(itemOf(/JPA 기초/)).getByRole('button', { name: '취소' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '취소' }));
     expect(cancelFn).not.toHaveBeenCalled();
   });
@@ -176,7 +180,7 @@ describe('MyEnrollmentsPage', () => {
     cancelFn.mockRejectedValue(new ApiError('인증이 필요합니다.', 'UNAUTHORIZED'));
     setup();
 
-    await userEvent.click(within(screen.getByRole('row', { name: /JPA 기초/ })).getByRole('button', { name: '취소' }));
+    await userEvent.click(within(itemOf(/JPA 기초/)).getByRole('button', { name: '취소' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '신청 취소' }));
 
     expect(cancelFn).toHaveBeenCalledWith(1);

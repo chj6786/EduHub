@@ -1,5 +1,5 @@
 import type { MyEnrollmentResponse } from '@eduhub/api-client';
-import { Button, Stack, Typography } from '@mui/material';
+import { Box, Button, Stack, Typography } from '@mui/material';
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
@@ -54,10 +54,20 @@ interface ChipInfo {
 }
 
 function chipFor(item: ChipInfo) {
-  if (item.status === 'CONFIRMED') return <StatusChip tone="success" label="확정" />;
-  if (item.status === 'WAITING') return <StatusChip tone="warning" label={`대기 ${item.waitingNumber}번`} />;
-  return <StatusChip tone="primary" label="수료" />;
+  if (item.status === 'CONFIRMED') return <StatusChip tone="confirmed" label="확정" />;
+  if (item.status === 'WAITING') return <StatusChip tone="waiting" label={`대기 ${item.waitingNumber}번`} />;
+  return <StatusChip tone="completed" label="수료" />;
 }
+
+// 신청 성공으로 칩이 처음 나타날 때만 한 번 재생한다. prefers-reduced-motion은 테마 전역 규칙이 끈다.
+const appearSx = {
+  display: 'inline-flex',
+  animation: 'chip-appear 180ms ease-out',
+  '@keyframes chip-appear': {
+    from: { opacity: 0, transform: 'scale(0.9)' },
+    to: { opacity: 1, transform: 'scale(1)' },
+  },
+};
 
 /** 회차 한 줄의 신청 영역. EnrollmentStatusProvider 안에서 쓴다. */
 export function EnrollButton({ sessionId, startDate, sessionStatus, courseStatus }: EnrollButtonProps) {
@@ -122,7 +132,7 @@ export function EnrollButton({ sessionId, startDate, sessionStatus, courseStatus
   return (
     <Stack spacing={0.5} sx={{ alignItems: 'flex-start' }}>
       {chip ? (
-        chipFor(chip)
+        <Box sx={enrolled && !mine ? appearSx : { display: 'inline-flex' }}>{chipFor(chip)}</Box>
       ) : closed ? (
         <Button size="small" disabled>
           신청 마감
@@ -133,7 +143,7 @@ export function EnrollButton({ sessionId, startDate, sessionStatus, courseStatus
         </Button>
       )}
       {success && (
-        <Typography variant="caption" color="success.main" role="status">
+        <Typography variant="caption" color="text.secondary" role="status">
           {success}
         </Typography>
       )}
