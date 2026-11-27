@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { authApi } from '../api/authApi';
 import { UNAUTHORIZED_EVENT } from '../api/http';
@@ -10,6 +10,11 @@ import { LoginPage } from './LoginPage';
 
 vi.mock('../api/authApi', () => ({ authApi: { login: vi.fn(), me: vi.fn() } }));
 
+function EnrollmentsProbe() {
+  const { search } = useLocation();
+  return <div>내 신청 {search}</div>;
+}
+
 function setup(entry: string | { pathname: string; state: unknown }) {
   return render(
     <MemoryRouter initialEntries={[entry]}>
@@ -17,7 +22,7 @@ function setup(entry: string | { pathname: string; state: unknown }) {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/courses" element={<div>과정 목록</div>} />
-          <Route path="/my/enrollments" element={<div>내 신청</div>} />
+          <Route path="/my/enrollments" element={<EnrollmentsProbe />} />
         </Routes>
       </AuthProvider>
     </MemoryRouter>,
@@ -70,7 +75,7 @@ describe('LoginPage', () => {
     vi.mocked(authApi.login).mockResolvedValue(okLogin as never);
     setup({ pathname: '/login', state: { from: '/my/enrollments' } } as never);
     await submit();
-    expect(await screen.findByText('내 신청')).toBeInTheDocument();
+    expect(await screen.findByText(/^내 신청/)).toBeInTheDocument();
     expect(authApi.login).toHaveBeenCalledWith({
       loginRequest: { employeeNo: 'E001', password: 'dummy-pw' },
     });
@@ -132,7 +137,7 @@ describe('LoginPage', () => {
       data: { id: 1, name: '홍' },
     } as never);
     setup({ pathname: '/login', state: { from: '/my/enrollments' } } as never);
-    expect(await screen.findByText('내 신청')).toBeInTheDocument();
+    expect(await screen.findByText(/^내 신청/)).toBeInTheDocument();
   });
 
   it('이미 로그인된 상태에서 from이 없으면 /courses로 보낸다', async () => {
@@ -153,5 +158,22 @@ describe('LoginPage', () => {
     setup({ pathname: '/login', state: { from } } as never);
     await submit();
     expect(await screen.findByText('과정 목록')).toBeInTheDocument();
+  });
+
+  it.each(['//evil.com', 'https://evil.com', '/\\evil.com', '/login/', '/login#x', ' /my/enrollments', '/login/x?y=1'])(
+    '허용되지 않는 from(%s)이면 /courses로 이동한다',
+    async (from) => {
+      vi.mocked(authApi.login).mockResolvedValue(okLogin as never);
+      setup({ pathname: '/login', state: { from } } as never);
+      await submit();
+      expect(await screen.findByText('과정 목록')).toBeInTheDocument();
+    },
+  );
+
+  it('쿼리가 있는 내부 경로는 그대로 이동한다', async () => {
+    vi.mocked(authApi.login).mockResolvedValue(okLogin as never);
+    setup({ pathname: '/login', state: { from: '/my/enrollments?status=WAITING' } } as never);
+    await submit();
+    expect(await screen.findByText('내 신청 ?status=WAITING')).toBeInTheDocument();
   });
 });

@@ -5,11 +5,19 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { toApiError } from '../shared/apiError';
 import { useAuth } from './useAuth';
 
+const DEFAULT_FROM = '/courses';
+
+// 로그인 후 이동 주소는 허용 목록 방식으로 거른다(오픈 리다이렉트 방지).
+// 앱 내부 절대 경로('/'로 시작, '//'·'/\\' 아님, 제어 문자·공백 없음)만 받고, 로그인 화면 자신은 제외한다.
 function resolveFrom(state: unknown): string {
   const from = (state as { from?: unknown } | null)?.from;
-  return typeof from === 'string' && from !== '' && from !== '/login' && !from.startsWith('/login?')
-    ? from
-    : '/courses';
+  if (typeof from !== 'string' || !from.startsWith('/')) return DEFAULT_FROM;
+  if (from.startsWith('//') || from.startsWith('/\\')) return DEFAULT_FROM;
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u0020\u007f]/.test(from)) return DEFAULT_FROM;
+  const path = from.split(/[?#]/)[0];
+  if (path === '/login' || path.startsWith('/login/')) return DEFAULT_FROM;
+  return from;
 }
 
 /** 로그인 화면 (D-32, D-33). */
