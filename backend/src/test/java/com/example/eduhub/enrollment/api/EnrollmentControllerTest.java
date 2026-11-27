@@ -14,6 +14,7 @@ import com.example.eduhub.auth.config.SecurityConfig;
 import com.example.eduhub.common.error.ConflictException;
 import com.example.eduhub.common.error.NotFoundException;
 import com.example.eduhub.common.error.SecurityErrorHandlers;
+import com.example.eduhub.course.domain.CourseSessionStatus;
 import com.example.eduhub.enrollment.application.EnrollmentCommandService;
 import com.example.eduhub.enrollment.application.EnrollmentResponse;
 import com.example.eduhub.enrollment.application.MyEnrollmentQueryService;
@@ -291,18 +292,22 @@ class EnrollmentControllerTest {
                 new MyEnrollmentResponse(
                     55L,
                     10L,
+                    3L,
                     "Spring 입문",
                     LocalDate.of(2026, 12, 1),
                     "본사 3층",
+                    CourseSessionStatus.OPEN,
                     EnrollmentStatus.WAITING,
                     2,
                     LocalDateTime.of(2026, 11, 20, 9, 30, 0)),
                 new MyEnrollmentResponse(
                     56L,
                     11L,
+                    4L,
                     "JPA",
                     LocalDate.of(2026, 12, 5),
                     "온라인",
+                    CourseSessionStatus.CLOSED,
                     EnrollmentStatus.CONFIRMED,
                     null,
                     LocalDateTime.of(2026, 11, 19, 9, 30, 0))));
@@ -312,12 +317,16 @@ class EnrollmentControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].enrollmentId").value(55))
         .andExpect(jsonPath("$[0].sessionId").value(10))
+        .andExpect(jsonPath("$[0].courseId").value(3))
+        .andExpect(jsonPath("$[0].sessionStatus").value("OPEN"))
         .andExpect(jsonPath("$[0].courseTitle").value("Spring 입문"))
         .andExpect(jsonPath("$[0].sessionStartDate").value("2026-12-01"))
         .andExpect(jsonPath("$[0].sessionPlace").value("본사 3층"))
         .andExpect(jsonPath("$[0].status").value("WAITING"))
         .andExpect(jsonPath("$[0].waitingNumber").value(2))
         .andExpect(jsonPath("$[0].enrolledAt").value("2026-11-20T09:30:00"))
+        .andExpect(jsonPath("$[1].courseId").value(4))
+        .andExpect(jsonPath("$[1].sessionStatus").value("CLOSED"))
         .andExpect(jsonPath("$[1].status").value("CONFIRMED"))
         .andExpect(jsonPath("$[1].waitingNumber").value(org.hamcrest.Matchers.nullValue()));
   }

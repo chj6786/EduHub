@@ -52,8 +52,8 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
   @Query(
       nativeQuery = true,
       value =
-          "SELECT e.id AS enrollmentId, s.id AS sessionId, c.title AS courseTitle,"
-              + " s.start_date AS sessionStartDate, s.place AS sessionPlace,"
+          "SELECT e.id AS enrollmentId, s.id AS sessionId, s.course_id AS courseId, c.title AS courseTitle,"
+              + " s.start_date AS sessionStartDate, s.place AS sessionPlace, s.status AS sessionStatus,"
               + " e.status AS status, w.waiting_number AS waitingNumber,"
               + " e.created_at AS enrolledAt"
               + " FROM enrollment e"

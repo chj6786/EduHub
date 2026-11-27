@@ -11,6 +11,14 @@ export default defineConfig({
       '/api': 'http://localhost:8080',
     },
   },
+  // 빌드 결과를 3001에서 서빙할 때(E2E)도 같은 프록시를 쓴다.
+  preview: {
+    port: 3001,
+    strictPort: true,
+    proxy: {
+      '/api': 'http://localhost:8080',
+    },
+  },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],

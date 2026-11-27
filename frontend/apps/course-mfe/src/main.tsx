@@ -1,19 +1,20 @@
-import { CssBaseline, ThemeProvider, createTheme } from '@mui/material';
+import { CssBaseline, ThemeProvider } from '@mui/material';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import CourseApp from './CourseApp';
-import AdminCoursePage from './pages/admin/AdminCoursePage';
-
-const theme = createTheme();
-
-// FR-03: 라우터를 들이기 전까지 /admin 경로면 관리자 화면을, 그 밖에는 목록·상세(FR-01, FR-02)를 보여 준다.
-const Page = window.location.pathname.startsWith('/admin') ? AdminCoursePage : CourseApp;
+import { BrowserRouter } from 'react-router-dom';
+import App from './App';
+import { AuthProvider } from './auth/AuthContext';
+import { theme } from './theme';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <Page />
+      <BrowserRouter>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </BrowserRouter>
     </ThemeProvider>
   </StrictMode>,
 );

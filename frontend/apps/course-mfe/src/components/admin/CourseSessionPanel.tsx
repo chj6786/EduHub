@@ -16,10 +16,11 @@ import {
   Typography,
 } from '@mui/material';
 import { useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import { useAdminCourseDetail } from '../../hooks/useAdminCourseDetail';
 import { useCourseAdminActions } from '../../hooks/useCourseAdminActions';
 import { STATUS_LABELS } from './statusLabels';
-import ConfirmDialog from './ConfirmDialog';
+import ConfirmDialog from '../../shared/ConfirmDialog';
 import CourseFormDialog from './CourseFormDialog';
 import SessionFormDialog from './SessionFormDialog';
 
@@ -133,6 +134,15 @@ export default function CourseSessionPanel({ courseId, onCourseChanged, onNotify
                       />
                     </TableCell>
                     <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                      {/* FR-08, D-34: 종료된 회차도 수료 처리할 수 있으므로 항상 연다 */}
+                      <Button
+                        size="small"
+                        component={RouterLink}
+                        to={`/admin/sessions/${session.id}/roster`}
+                        aria-label={`${session.startDate} 회차 명단`}
+                      >
+                        명단
+                      </Button>
                       <Button
                         size="small"
                         onClick={() => setSessionDialog({ mode: 'edit', session })}

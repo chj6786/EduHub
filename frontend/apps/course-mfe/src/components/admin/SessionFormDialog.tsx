@@ -1,8 +1,8 @@
 import type { SessionRequest } from '@eduhub/api-client';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField } from '@mui/material';
 import { type FormEvent, useEffect, useState } from 'react';
-import { toApiError } from '../../utils/apiError';
-import { todayString } from '../../utils/date';
+import { toApiError } from '../../shared/apiError';
+import { todayString } from '../../shared/date';
 
 interface FormValues {
   startDate: string;

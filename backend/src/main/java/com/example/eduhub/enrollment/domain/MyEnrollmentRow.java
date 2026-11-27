@@ -10,11 +10,16 @@ public interface MyEnrollmentRow {
 
   Long getSessionId();
 
+  Long getCourseId();
+
   String getCourseTitle();
 
   LocalDate getSessionStartDate();
 
   String getSessionPlace();
+
+  /** CourseSessionStatus 이름 문자열 (D-35). */
+  String getSessionStatus();
 
   /** EnrollmentStatus 이름 문자열. */
   String getStatus();

@@ -1,6 +1,6 @@
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material';
 import { useEffect, useState } from 'react';
-import { toApiError } from '../../utils/apiError';
+import { toApiError } from './apiError';
 
 export interface ConfirmDialogProps {
   open: boolean;

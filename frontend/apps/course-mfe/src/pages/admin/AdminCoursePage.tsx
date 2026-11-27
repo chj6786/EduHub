@@ -20,7 +20,6 @@ import { useCourseAdminActions } from '../../hooks/useCourseAdminActions';
 
 /**
  * 관리자 과정·회차 관리 화면 (FR-03). 목록에서 과정을 고르면 아래에 상세와 회차 관리가 열린다.
- * TODO(NFR-03): 인증이 생기면 관리자만 들어오게 막는다. 지금은 권한 검사가 없다(D-01).
  */
 export default function AdminCoursePage() {
   const [keywordInput, setKeywordInput] = useState('');
@@ -55,9 +54,6 @@ export default function AdminCoursePage() {
       </Stack>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 2 }}>
         <Chip size="small" label="관리자" color="primary" variant="outlined" />
-        <Typography variant="caption" color="text.secondary">
-          권한 검사는 로그인 기능이 생기면 적용됩니다.
-        </Typography>
       </Stack>
 
       <Stack

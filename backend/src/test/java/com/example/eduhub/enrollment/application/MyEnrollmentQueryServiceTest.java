@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.eduhub.course.domain.Course;
 import com.example.eduhub.course.domain.CourseSession;
+import com.example.eduhub.course.domain.CourseSessionStatus;
 import com.example.eduhub.enrollment.domain.Enrollment;
 import com.example.eduhub.enrollment.domain.EnrollmentRepository;
 import com.example.eduhub.enrollment.domain.EnrollmentStatus;
@@ -52,6 +53,8 @@ class MyEnrollmentQueryServiceTest {
     MyEnrollmentResponse response = result.get(0);
     assertThat(response.getEnrollmentId()).isEqualTo(mine.getId());
     assertThat(response.getSessionId()).isEqualTo(session.getId());
+    assertThat(response.getCourseId()).isEqualTo(session.getCourse().getId());
+    assertThat(response.getSessionStatus()).isEqualTo(CourseSessionStatus.OPEN);
     assertThat(response.getCourseTitle()).isEqualTo("JPA 기초");
     assertThat(response.getSessionStartDate()).isEqualTo(LocalDate.of(2026, 3, 10));
     assertThat(response.getSessionPlace()).isEqualTo("강의실 A");

@@ -195,11 +195,27 @@ class MyEnrollmentQueryTest {
 
     assertThat(row.getEnrollmentId()).isEqualTo(mine.getId());
     assertThat(row.getSessionId()).isEqualTo(session.getId());
+    assertThat(row.getCourseId()).isEqualTo(session.getCourse().getId());
+    assertThat(row.getSessionStatus()).isEqualTo("OPEN");
     assertThat(row.getCourseTitle()).isEqualTo("JPA 기초");
     assertThat(row.getSessionStartDate()).isEqualTo(LocalDate.of(2026, 3, 10));
     assertThat(row.getSessionPlace()).isEqualTo("강의실 A");
     assertThat(row.getStatus()).isEqualTo("CONFIRMED");
     assertThat(row.getEnrolledAt()).isEqualTo(BASE);
+  }
+
+  /** 종료(close)한 회차는 sessionStatus가 CLOSED로 나온다 (D-35). */
+  @Test
+  void returnsClosedSessionStatus() {
+    CourseSession closing = newSession("종료 과정", LocalDate.of(2026, 2, 1), "C");
+    Enrollment mine = confirmed(closing, ME, BASE);
+    closing.close();
+    entityManager.flush();
+
+    MyEnrollmentRow row = rowOf(enrollmentRepository.findMyEnrollments(ME, null), mine.getId());
+
+    assertThat(row.getSessionStatus()).isEqualTo("CLOSED");
+    assertThat(row.getCourseId()).isEqualTo(closing.getCourse().getId());
   }
 
   @Test
@@ -217,6 +233,8 @@ class MyEnrollmentQueryTest {
     for (MyEnrollmentRow row : rows) {
       row.getEnrollmentId();
       row.getSessionId();
+      row.getCourseId();
+      row.getSessionStatus();
       row.getCourseTitle();
       row.getSessionStartDate();
       row.getSessionPlace();
