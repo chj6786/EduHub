@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { todayString } from './date';
+import { formatKoreanDate, todayString } from './date';
+
+describe('formatKoreanDate', () => {
+  it('날짜를 요일과 함께 표시한다', () => {
+    expect(formatKoreanDate('2026-12-10')).toBe('2026.12.10 (목)');
+  });
+});
 
 describe('todayString (Asia/Seoul 기준)', () => {
   it('UTC 15:30은 KST로 다음 날이다', () => {

@@ -82,9 +82,9 @@ export default function SessionFormDialog({ open, mode, initialValues, onSubmit,
   return (
     <Dialog open={open} onClose={submitting ? undefined : onClose} maxWidth="xs" fullWidth>
       <Box component="form" noValidate onSubmit={handleSubmit}>
-        <DialogTitle>{mode === 'create' ? '회차 등록' : '회차 수정'}</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 700 }}>{mode === 'create' ? '회차 등록' : '회차 수정'}</DialogTitle>
         <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
+          <Stack spacing={2.5} sx={{ pt: 1 }}>
             {formError && <Alert severity="error">{formError}</Alert>}
             <TextField
               label="시작일"
@@ -116,7 +116,7 @@ export default function SessionFormDialog({ open, mode, initialValues, onSubmit,
             />
           </Stack>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ px: 3, pb: 2.5 }}>
           <Button onClick={onClose} disabled={submitting}>
             취소
           </Button>

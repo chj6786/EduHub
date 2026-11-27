@@ -85,7 +85,7 @@ describe('App', () => {
     setup('/courses');
 
     await user.click(screen.getByRole('cell', { name: 'JPA 기초' }));
-    expect(screen.getByRole('heading', { name: 'JPA 상세' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^JPA 상세/ })).toBeInTheDocument();
     expect(useCourseDetail).toHaveBeenCalledWith(7, 0);
 
     await user.click(screen.getByRole('button', { name: /과정 목록으로/ }));
@@ -194,9 +194,9 @@ describe('App', () => {
   });
 
   describe('상단 바 메뉴', () => {
-    it('비로그인: 과정 목록과 로그인만 보인다', () => {
+    it('비로그인: 교육과정과 로그인만 보인다', () => {
       setup('/courses');
-      expect(screen.getByRole('link', { name: '과정 목록' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: '교육과정' })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: '로그인' })).toBeInTheDocument();
       expect(screen.queryByRole('link', { name: '내 신청 내역' })).not.toBeInTheDocument();
       expect(screen.queryByRole('link', { name: '과정 관리' })).not.toBeInTheDocument();

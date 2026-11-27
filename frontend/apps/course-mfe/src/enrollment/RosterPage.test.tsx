@@ -68,11 +68,10 @@ describe('RosterPage', () => {
     setup();
 
     expect(rosterMock).toHaveBeenCalledWith(10);
-    expect(screen.getByRole('heading', { name: 'JPA 기초' })).toBeInTheDocument();
-    expect(screen.getByText('시작일 2000-01-01')).toBeInTheDocument();
-    expect(screen.getByText('정원 5명 / 확정 3명')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'JPA 기초 명단' })).toBeInTheDocument();
+    expect(screen.getByText('2000.01.01 (토) · A동 · 정원 5명 · 확정 3명')).toBeInTheDocument();
     expect(screen.getByText('모집 중')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '과정 관리로' })).toHaveAttribute('href', '/admin');
+    expect(screen.getByRole('link', { name: '← 과정 관리로' })).toHaveAttribute('href', '/admin');
 
     const confirmedTable = screen.getByRole('table', { name: '확정·수료 명단' });
     expect(within(confirmedTable).getByText('김사원')).toBeInTheDocument();

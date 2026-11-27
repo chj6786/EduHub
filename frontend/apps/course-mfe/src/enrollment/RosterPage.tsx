@@ -1,13 +1,12 @@
-import type { RosterEntry, RosterResponse } from '@eduhub/api-client';
+import type { RosterEntry } from '@eduhub/api-client';
 import {
   Alert,
   Box,
   Button,
   Checkbox,
-  Chip,
   CircularProgress,
-  Container,
   Link,
+  Paper,
   Stack,
   Table,
   TableBody,
@@ -15,17 +14,20 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  Typography,
 } from '@mui/material';
 import { useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import { toApiError } from '../shared/apiError';
-import { todayString } from '../shared/date';
+import { formatKoreanDate, todayString } from '../shared/date';
+import { EmptyState } from '../shared/ui/EmptyState';
+import { PageHeader } from '../shared/ui/PageHeader';
+import { SectionHeader } from '../shared/ui/SectionHeader';
+import { StatusChip } from '../shared/ui/StatusChip';
 import { useCompleteSession } from './hooks/useCompleteSession';
 import { useRoster } from './hooks/useRoster';
 import { completionFailureLabel, enrollmentErrorMessage, enrollmentStatusLabel, sessionStatusLabel } from './labels';
 
-// 회차 명단·수료 처리 (FR-08, D-24, UI-05 4절). 관리자 전용이며 실제 차단은 서버의 401·403이 한다(D-34).
+// 회차 명단·수료 처리 (FR-08, D-24, UI-05 4절, UI-06). 관리자 전용이며 실제 차단은 서버의 401·403이 한다(D-34).
 
 type Notice = { severity: 'success' | 'error'; text: string; failures?: string[] };
 
@@ -40,16 +42,30 @@ function failureTarget(entry: RosterEntry | undefined, employeeId?: number): str
   return entry.employeeNo ?? `사원 ID ${entry.employeeId}`;
 }
 
+function BackLink() {
+  return (
+    <Link
+      component={RouterLink}
+      to="/admin"
+      underline="hover"
+      variant="body2"
+      sx={{ color: 'text.secondary', display: 'inline-block', mb: 2 }}
+    >
+      ← 과정 관리로
+    </Link>
+  );
+}
+
 function NotFoundNotice() {
   return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
+    <Box>
       <Alert severity="error" sx={{ mb: 2 }}>
         회차를 찾을 수 없습니다.
       </Alert>
       <Link component={RouterLink} to="/admin">
         과정 관리로
       </Link>
-    </Container>
+    </Box>
   );
 }
 
@@ -114,24 +130,23 @@ function RosterContent({ sessionId }: { sessionId: number }) {
     reload();
   };
 
-  return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
-      <Link component={RouterLink} to="/admin" sx={{ display: 'inline-block', mb: 2 }}>
-        과정 관리로
-      </Link>
-
-      {notice && (
-        <Alert severity={notice.severity} sx={{ mb: 2 }} onClose={() => setNotice(null)}>
-          {notice.text}
-          {notice.failures && notice.failures.length > 0 && (
-            <Box component="ul" aria-label="수료 실패 목록" sx={{ m: 0, pl: 2 }}>
-              {notice.failures.map((text) => (
-                <li key={text}>{text}</li>
-              ))}
-            </Box>
-          )}
-        </Alert>
+  const noticeAlert = notice && (
+    <Alert severity={notice.severity} sx={{ mb: 2 }} onClose={() => setNotice(null)}>
+      {notice.text}
+      {notice.failures && notice.failures.length > 0 && (
+        <Box component="ul" aria-label="수료 실패 목록" sx={{ m: 0, pl: 2 }}>
+          {notice.failures.map((text) => (
+            <li key={text}>{text}</li>
+          ))}
+        </Box>
       )}
+    </Alert>
+  );
+
+  return (
+    <Box>
+      {!data && <BackLink />}
+      {!data && noticeAlert}
 
       {loading && !data ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
@@ -147,137 +162,138 @@ function RosterContent({ sessionId }: { sessionId: number }) {
         )
       ) : data ? (
         <>
-          <Header data={data} />
-          {loading && <CircularProgress size={20} aria-label="다시 불러오는 중" sx={{ mt: 1 }} />}
+          <PageHeader
+            backTo={{ to: '/admin', label: '과정 관리로' }}
+            overline="ROSTER"
+            title={`${data.courseTitle} 명단`}
+            subtitle={
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
+                <span>
+                  {[
+                    data.startDate ? formatKoreanDate(data.startDate) : undefined,
+                    data.place,
+                    `정원 ${data.capacity}명`,
+                    `확정 ${data.confirmedCount}명`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+                <StatusChip
+                  tone={data.status === 'OPEN' ? 'outlineSuccess' : 'neutral'}
+                  label={sessionStatusLabel(data.status)}
+                />
+              </Stack>
+            }
+          />
+          {noticeAlert}
+          {loading && <CircularProgress size={20} aria-label="다시 불러오는 중" sx={{ mb: 1 }} />}
 
-          <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mt: 3, mb: 1 }}>
-            <Typography variant="h6" component="h2" sx={{ flex: 1 }}>
-              확정·수료 ({confirmed.length})
-            </Typography>
-            <Button
-              variant="contained"
-              onClick={handleComplete}
-              // D-28: 종료(CLOSED) 회차도 수료 가능하므로 회차 상태는 보지 않는다.
-              disabled={notStarted || busy || submitIds.length === 0}
-            >
-              선택한 {submitIds.length}명 수료 처리
-            </Button>
-          </Stack>
+          <SectionHeader
+            title="확정·수료"
+            count={confirmed.length}
+            actions={
+              <Button
+                variant="contained"
+                onClick={handleComplete}
+                // D-28: 종료(CLOSED) 회차도 수료 가능하므로 회차 상태는 보지 않는다.
+                disabled={notStarted || busy || submitIds.length === 0}
+              >
+                선택한 {submitIds.length}명 수료 처리
+              </Button>
+            }
+          />
           {notStarted && (
-            <Alert severity="info" sx={{ mb: 1 }}>
+            <Alert severity="info" sx={{ mb: 1.5 }}>
               회차 시작일부터 수료 처리할 수 있습니다.
             </Alert>
           )}
-          <TableContainer>
-            <Table size="small" aria-label="확정·수료 명단">
-              <TableHead>
-                <TableRow>
-                  <TableCell padding="checkbox">
-                    <Checkbox
-                      checked={allChecked}
-                      indeterminate={selected.length > 0 && !allChecked}
-                      disabled={checkableIds.length === 0 || busy}
-                      onChange={toggleAll}
-                      slotProps={{ input: { 'aria-label': '확정자 전체 선택' } }}
-                    />
-                  </TableCell>
-                  <TableCell>사번</TableCell>
-                  <TableCell>이름</TableCell>
-                  <TableCell width={100}>상태</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {confirmed.length === 0 ? (
+          <Paper>
+            <TableContainer>
+              <Table size="small" aria-label="확정·수료 명단">
+                <TableHead>
                   <TableRow>
-                    <TableCell colSpan={4} align="center">
-                      확정된 신청자가 없습니다.
+                    <TableCell padding="checkbox">
+                      <Checkbox
+                        checked={allChecked}
+                        indeterminate={selected.length > 0 && !allChecked}
+                        disabled={checkableIds.length === 0 || busy}
+                        onChange={toggleAll}
+                        slotProps={{ input: { 'aria-label': '확정자 전체 선택' } }}
+                      />
                     </TableCell>
+                    <TableCell>이름</TableCell>
+                    <TableCell>사번</TableCell>
+                    <TableCell width={100}>상태</TableCell>
                   </TableRow>
-                ) : (
-                  confirmed.map((entry) => {
-                    const canCheck = entry.status === 'CONFIRMED' && entry.employeeId !== undefined;
-                    return (
-                      <TableRow key={entry.enrollmentId}>
-                        <TableCell padding="checkbox">
-                          <Checkbox
-                            checked={canCheck && selected.includes(entry.employeeId as number)}
-                            disabled={!canCheck || busy}
-                            onChange={() => toggle(entry.employeeId as number)}
-                            slotProps={{ input: { 'aria-label': `${nameOf(entry)} 선택` } }}
-                          />
-                        </TableCell>
-                        <TableCell>{entry.employeeNo ?? '-'}</TableCell>
-                        <TableCell>{nameOf(entry)}</TableCell>
-                        <TableCell>
-                          <Chip
-                            size="small"
-                            color={entry.status === 'CONFIRMED' ? 'success' : 'default'}
-                            label={enrollmentStatusLabel(entry.status)}
-                          />
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
-                )}
-              </TableBody>
-            </Table>
-          </TableContainer>
-
-          <Typography variant="h6" component="h2" sx={{ mt: 4, mb: 1 }}>
-            대기 ({waiting.length})
-          </Typography>
-          <TableContainer>
-            <Table size="small" aria-label="대기 명단">
-              <TableHead>
-                <TableRow>
-                  <TableCell width={80}>순번</TableCell>
-                  <TableCell>사번</TableCell>
-                  <TableCell>이름</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {waiting.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={3} align="center">
-                      대기자가 없습니다.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  waiting.map((entry) => (
-                    <TableRow key={entry.enrollmentId}>
-                      <TableCell>{entry.waitingNumber}</TableCell>
-                      <TableCell>{entry.employeeNo ?? '-'}</TableCell>
-                      <TableCell>{nameOf(entry)}</TableCell>
+                </TableHead>
+                <TableBody>
+                  {confirmed.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={4} align="center">
+                        확정된 신청자가 없습니다.
+                      </TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </TableContainer>
+                  ) : (
+                    confirmed.map((entry) => {
+                      const canCheck = entry.status === 'CONFIRMED' && entry.employeeId !== undefined;
+                      return (
+                        <TableRow key={entry.enrollmentId}>
+                          <TableCell padding="checkbox">
+                            <Checkbox
+                              checked={canCheck && selected.includes(entry.employeeId as number)}
+                              disabled={!canCheck || busy}
+                              onChange={() => toggle(entry.employeeId as number)}
+                              slotProps={{ input: { 'aria-label': `${nameOf(entry)} 선택` } }}
+                            />
+                          </TableCell>
+                          <TableCell>{nameOf(entry)}</TableCell>
+                          <TableCell>{entry.employeeNo ?? '-'}</TableCell>
+                          <TableCell>
+                            <StatusChip
+                              tone={entry.status === 'CONFIRMED' ? 'success' : 'primary'}
+                              label={enrollmentStatusLabel(entry.status)}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </Paper>
+
+          <Box sx={{ mt: 4 }}>
+            <SectionHeader title="대기자" count={waiting.length} />
+            {waiting.length === 0 ? (
+              <EmptyState title="대기자가 없습니다" />
+            ) : (
+              <Paper>
+                <TableContainer>
+                  <Table size="small" aria-label="대기 명단">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell width={80}>순번</TableCell>
+                        <TableCell>이름</TableCell>
+                        <TableCell>사번</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {waiting.map((entry) => (
+                        <TableRow key={entry.enrollmentId}>
+                          <TableCell>{entry.waitingNumber}</TableCell>
+                          <TableCell>{nameOf(entry)}</TableCell>
+                          <TableCell>{entry.employeeNo ?? '-'}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </Paper>
+            )}
+          </Box>
         </>
       ) : null}
-    </Container>
-  );
-}
-
-function Header({ data }: { data: RosterResponse }) {
-  return (
-    <Box>
-      <Typography variant="h5" component="h1" gutterBottom>
-        {data.courseTitle}
-      </Typography>
-      <Stack direction="row" spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-        <Typography variant="body2">시작일 {data.startDate}</Typography>
-        <Typography variant="body2">장소 {data.place}</Typography>
-        <Typography variant="body2">
-          정원 {data.capacity}명 / 확정 {data.confirmedCount}명
-        </Typography>
-        <Chip
-          size="small"
-          label={sessionStatusLabel(data.status)}
-          color={data.status === 'OPEN' ? 'success' : 'default'}
-        />
-      </Stack>
     </Box>
   );
 }
