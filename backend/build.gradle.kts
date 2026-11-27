@@ -42,6 +42,9 @@ tasks.withType<JavaCompile> {
 tasks.withType<Test> {
     useJUnitPlatform()
     systemProperty("spring.profiles.active", "test")
+    // 캐시된 테스트 컨텍스트마다 Hikari 풀(기본 10개)이 열려 있어, 컨텍스트가 많으면
+    // bootRun과 함께 PostgreSQL max_connections(기본 100)를 넘긴다. 오래된 컨텍스트를 닫아 연결 수를 묶는다.
+    systemProperty("spring.test.context.cache.maxSize", "4")
     jvmArgs("-Dfile.encoding=UTF-8")
 }
 

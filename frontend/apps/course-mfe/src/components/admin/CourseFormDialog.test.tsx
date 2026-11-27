@@ -32,9 +32,7 @@ describe('CourseFormDialog', () => {
 
   it('수정 모드는 기존 값을 채우고, 서버 오류를 폼에 보여 준다', async () => {
     const user = userEvent.setup();
-    const onSubmit = vi
-      .fn()
-      .mockRejectedValue(new ApiError('종료된 과정입니다. id=1', 'COURSE_CLOSED'));
+    const onSubmit = vi.fn().mockRejectedValue(new ApiError('종료된 과정입니다. id=1', 'COURSE_CLOSED'));
     render(
       <CourseFormDialog
         open

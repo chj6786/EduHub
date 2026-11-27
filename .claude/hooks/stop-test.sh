@@ -28,6 +28,22 @@ fi
 cd "$root" || exit 0
 [ -n "$(git status --porcelain -- backend/src 2>/dev/null)" ] || exit 0
 
+# 2-1. 다른 Gradle 테스트(서브에이전트 등)가 이미 돌고 있으면 겹쳐 돌리지 않는다.
+#      겹치면 빌드 파일 락과 DB 연결 슬롯이 충돌해 엉뚱한 실패가 난다. 그쪽이 테스트하고 있으므로 건너뛴다.
+gradle_tests_running() {
+  if command -v pgrep >/dev/null 2>&1; then
+    pgrep -f 'Gradle Test Executor' >/dev/null 2>&1 && return 0
+  fi
+  if command -v powershell.exe >/dev/null 2>&1; then
+    n="$(powershell.exe -NoProfile -NonInteractive -Command \
+      "@(Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | Where-Object { \$_.CommandLine -like '*Gradle Test Executor*' }).Count" \
+      2>/dev/null | tr -d '\r')"
+    [ "${n:-0}" -gt 0 ] 2>/dev/null && return 0
+  fi
+  return 1
+}
+gradle_tests_running && exit 0
+
 # 3. 테스트 실행
 out="$(cd backend && ./gradlew test -q 2>&1)" && exit 0
 
