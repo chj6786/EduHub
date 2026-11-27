@@ -2047,8 +2047,8 @@ export class EnrollmentApi extends BaseAPI {
 export const EnrollmentAdminApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
         /**
-         * 
-         * @summary 수료 처리 (되는 사람만 처리하고 안 되는 사람은 사유와 함께 반환, 종료된 회차도 가능)
+         * 회차 시작일·상태와 관계없이 확정자를 수료 처리한다(D-36).
+         * @summary 수료 처리 (되는 사람만 처리하고 안 되는 사람은 사유와 함께 반환)
          * @param {number} sessionId 
          * @param {CompletionRequest} completionRequest 
          * @param {*} [options] Override http request option.
@@ -2139,8 +2139,8 @@ export const EnrollmentAdminApiFp = function(configuration?: Configuration) {
     const localVarAxiosParamCreator = EnrollmentAdminApiAxiosParamCreator(configuration)
     return {
         /**
-         * 
-         * @summary 수료 처리 (되는 사람만 처리하고 안 되는 사람은 사유와 함께 반환, 종료된 회차도 가능)
+         * 회차 시작일·상태와 관계없이 확정자를 수료 처리한다(D-36).
+         * @summary 수료 처리 (되는 사람만 처리하고 안 되는 사람은 사유와 함께 반환)
          * @param {number} sessionId 
          * @param {CompletionRequest} completionRequest 
          * @param {*} [options] Override http request option.
@@ -2172,8 +2172,8 @@ export const EnrollmentAdminApiFactory = function (configuration?: Configuration
     const localVarFp = EnrollmentAdminApiFp(configuration)
     return {
         /**
-         * 
-         * @summary 수료 처리 (되는 사람만 처리하고 안 되는 사람은 사유와 함께 반환, 종료된 회차도 가능)
+         * 회차 시작일·상태와 관계없이 확정자를 수료 처리한다(D-36).
+         * @summary 수료 처리 (되는 사람만 처리하고 안 되는 사람은 사유와 함께 반환)
          * @param {EnrollmentAdminApiCompleteRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -2237,8 +2237,8 @@ export interface EnrollmentAdminApiRosterRequest {
  */
 export class EnrollmentAdminApi extends BaseAPI {
     /**
-     * 
-     * @summary 수료 처리 (되는 사람만 처리하고 안 되는 사람은 사유와 함께 반환, 종료된 회차도 가능)
+     * 회차 시작일·상태와 관계없이 확정자를 수료 처리한다(D-36).
+     * @summary 수료 처리 (되는 사람만 처리하고 안 되는 사람은 사유와 함께 반환)
      * @param {EnrollmentAdminApiCompleteRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

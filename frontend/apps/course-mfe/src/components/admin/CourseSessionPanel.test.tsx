@@ -78,8 +78,9 @@ describe('CourseSessionPanel', () => {
 
     expect(screen.getByRole('heading', { name: 'JPA 기초' })).toBeInTheDocument();
     expect(screen.getByText('엔티티와 영속성 컨텍스트')).toBeInTheDocument();
-    const table = screen.getByRole('table', { name: '회차 목록' });
-    expect(within(table).getByRole('cell', { name: 'A동' })).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: '회차 목록' });
+    expect(within(list).getByText('A동')).toBeInTheDocument();
+    expect(within(list).getByRole('img', { name: '2099년 12월 1일 화요일' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '2099-12-01 회차 수정' })).toBeEnabled();
     expect(screen.getByRole('button', { name: '2099-12-08 회차 수정' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '2099-12-08 회차 종료' })).toBeDisabled();

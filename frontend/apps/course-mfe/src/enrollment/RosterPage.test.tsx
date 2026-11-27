@@ -68,8 +68,12 @@ describe('RosterPage', () => {
     setup();
 
     expect(rosterMock).toHaveBeenCalledWith(10);
-    expect(screen.getByRole('heading', { name: 'JPA 기초 명단' })).toBeInTheDocument();
-    expect(screen.getByText('2000.01.01 (토) · A동 · 정원 5명 · 확정 3명')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'JPA 기초' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '2000년 1월 1일 토요일' })).toBeInTheDocument();
+    expect(screen.getByText('A동')).toBeInTheDocument();
+    expect(screen.getByText('5명')).toBeInTheDocument();
+    expect(screen.getByText('3명')).toBeInTheDocument();
+    expect(screen.getByText('1명')).toBeInTheDocument();
     expect(screen.getByText('모집 중')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '과정 관리로' })).toHaveAttribute('href', '/admin');
 
@@ -152,13 +156,13 @@ describe('RosterPage', () => {
 
   it('요청 전체가 실패하면(409) 서버 message를 보여 주고 다시 불러온다', async () => {
     const user = userEvent.setup();
-    completeFn.mockRejectedValue(new ApiError('회차 시작일부터 수료할 수 있습니다.', 'SESSION_NOT_STARTED'));
+    completeFn.mockRejectedValue(new ApiError('이미 종료된 회차입니다.', 'CONFLICT'));
     setup();
 
     await user.click(screen.getByRole('checkbox', { name: '김사원 선택' }));
     await user.click(screen.getByRole('button', { name: '선택한 1명 수료 처리' }));
 
-    expect(await screen.findByText('회차 시작일부터 수료할 수 있습니다.')).toBeInTheDocument();
+    expect(await screen.findByText('이미 종료된 회차입니다.')).toBeInTheDocument();
     expect(reload).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('checkbox', { name: '김사원 선택' })).not.toBeChecked();
   });
@@ -174,24 +178,48 @@ describe('RosterPage', () => {
     expect(await screen.findByText('권한이 없습니다.')).toBeInTheDocument();
   });
 
-  it('시작일이 오늘 뒤면 수료 버튼을 막고 안내한다', async () => {
+  it('시작 전 회차(D-36)는 버튼이 활성이고, 누르면 확인 창을 띄우며 확인해야 요청한다', async () => {
+    const user = userEvent.setup();
+    completeFn.mockResolvedValue({ completed: [101], failed: [] });
+    mockRoster({ ...roster, startDate: '2099-01-01' });
+    setup();
+
+    await user.click(screen.getByRole('checkbox', { name: '김사원 선택' }));
+    expect(screen.getByRole('button', { name: '선택한 1명 수료 처리' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: '선택한 1명 수료 처리' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('아직 시작하지 않은 회차입니다. 1명을 수료 처리할까요?')).toBeInTheDocument();
+    expect(completeFn).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole('button', { name: '수료 처리' }));
+    expect(completeFn).toHaveBeenCalledWith(10, [101]);
+    expect(await screen.findByText('1명을 수료 처리했습니다.')).toBeInTheDocument();
+  });
+
+  it('시작 전 회차의 확인 창에서 취소하면 요청하지 않는다', async () => {
     const user = userEvent.setup();
     mockRoster({ ...roster, startDate: '2099-01-01' });
     setup();
 
     await user.click(screen.getByRole('checkbox', { name: '김사원 선택' }));
-    expect(screen.getByRole('button', { name: '선택한 1명 수료 처리' })).toBeDisabled();
-    expect(screen.getByText('회차 시작일부터 수료 처리할 수 있습니다.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '선택한 1명 수료 처리' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '취소' }));
+
+    expect(completeFn).not.toHaveBeenCalled();
   });
 
-  it('시작일이 오늘이면 수료 처리할 수 있다(D-24)', async () => {
+  it('시작일이 오늘이면 확인 창 없이 바로 수료 처리한다', async () => {
     const user = userEvent.setup();
+    completeFn.mockResolvedValue({ completed: [101], failed: [] });
     mockRoster({ ...roster, startDate: todayString() });
     setup();
 
     await user.click(screen.getByRole('checkbox', { name: '김사원 선택' }));
-    expect(screen.getByRole('button', { name: '선택한 1명 수료 처리' })).toBeEnabled();
-    expect(screen.queryByText('회차 시작일부터 수료 처리할 수 있습니다.')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '선택한 1명 수료 처리' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(completeFn).toHaveBeenCalledWith(10, [101]);
   });
 
   it('처리 중에는 선택해 둔 수료 버튼도 막는다', async () => {

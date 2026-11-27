@@ -45,8 +45,8 @@ export default function AdminCoursePage() {
   return (
     <Box>
       <PageHeader
-        overline="ADMIN"
         title="과정 관리"
+        description="과정을 등록하고 회차를 열어 수강자를 관리합니다."
         actions={
           <Button variant="contained" onClick={() => setCreateOpen(true)}>
             과정 등록
@@ -54,12 +54,12 @@ export default function AdminCoursePage() {
         }
       />
 
-      <Paper sx={{ p: 2 }}>
+      <Paper variant="outlined">
         <Stack
           component="form"
           direction={{ xs: 'column', sm: 'row' }}
           spacing={2}
-          sx={{ mb: 2 }}
+          sx={{ p: 2, borderBottom: 1, borderColor: 'divider' }}
           onSubmit={handleSearch}
         >
           <TextField

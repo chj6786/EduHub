@@ -7,7 +7,6 @@ import {
   CircularProgress,
   Link,
   Paper,
-  Stack,
   Table,
   TableBody,
   TableCell,
@@ -18,16 +17,18 @@ import {
 import { useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import { toApiError } from '../shared/apiError';
-import { formatKoreanDate, todayString } from '../shared/date';
+import ConfirmDialog from '../shared/ConfirmDialog';
+import { todayString } from '../shared/date';
 import { EmptyState } from '../shared/ui/EmptyState';
 import { PageHeader } from '../shared/ui/PageHeader';
 import { SectionHeader } from '../shared/ui/SectionHeader';
+import { SessionDateBlock } from '../shared/ui/SessionDateBlock';
 import { StatusChip } from '../shared/ui/StatusChip';
 import { useCompleteSession } from './hooks/useCompleteSession';
 import { useRoster } from './hooks/useRoster';
 import { completionFailureLabel, enrollmentErrorMessage, enrollmentStatusLabel, sessionStatusLabel } from './labels';
 
-// 회차 명단·수료 처리 (FR-08, D-24, UI-05 4절, UI-06). 관리자 전용이며 실제 차단은 서버의 401·403이 한다(D-34).
+// 회차 명단·수료 처리 (FR-08, D-36, UI-05 4절, UI-07). 관리자 전용이며 실제 차단은 서버의 401·403이 한다(D-34).
 
 type Notice = { severity: 'success' | 'error'; text: string; failures?: string[] };
 
@@ -82,18 +83,20 @@ function RosterContent({ sessionId }: { sessionId: number }) {
   const { pending, complete } = useCompleteSession();
   const [selected, setSelected] = useState<number[]>([]);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const confirmed = data?.confirmed ?? [];
   const waiting = data?.waiting ?? [];
   const checkableIds = confirmed
     .filter((e) => e.status === 'CONFIRMED' && e.employeeId !== undefined)
     .map((e) => e.employeeId as number);
-  // D-24: 시작일 당일부터 가능. 문자열 비교(YYYY-MM-DD)로 충분하다.
+  // D-36: 시작 전 회차도 수료할 수 있으나 실수를 막으려고 확인 창을 띄운다. 문자열 비교(YYYY-MM-DD)로 충분하다.
   const notStarted = !!data?.startDate && data.startDate > todayString();
   // 처리 중이거나 수료 후 다시 불러오는 중에는 낡은 명단 위에서 다시 제출하지 못하게 막는다.
   const busy = pending || loading;
   // 실제로 제출할 인원: 선택 중 현재 확정자만. 라벨과 버튼 활성 조건도 이 값을 쓴다.
   const submitIds = selected.filter((eid) => checkableIds.includes(eid));
+  const completedCount = confirmed.filter((e) => e.status === 'COMPLETED').length;
   const allChecked = checkableIds.length > 0 && checkableIds.every((eid) => selected.includes(eid));
 
   const toggle = (employeeId: number) =>
@@ -101,7 +104,7 @@ function RosterContent({ sessionId }: { sessionId: number }) {
   const toggleAll = () => setSelected(allChecked ? [] : checkableIds);
 
   // 성공·실패 모두 결과를 보여 주고 선택을 해제한 뒤 다시 불러온다. 결과는 서버 응답 그대로 쓴다.
-  const handleComplete = async () => {
+  const submit = async () => {
     const entries = [...confirmed, ...waiting];
     try {
       // 제출 직전에 현재 확정자만 남긴다(명단이 바뀌었을 수 있다). 남는 사람이 없으면 선택을 지운다.
@@ -128,6 +131,11 @@ function RosterContent({ sessionId }: { sessionId: number }) {
     }
     setSelected([]);
     reload();
+  };
+
+  const handleCompleteClick = () => {
+    if (notStarted && submitIds.length > 0) setConfirmOpen(true);
+    else void submit();
   };
 
   const noticeAlert = notice && (
@@ -162,29 +170,34 @@ function RosterContent({ sessionId }: { sessionId: number }) {
         )
       ) : data ? (
         <>
-          <PageHeader
-            backTo={{ to: '/admin', label: '과정 관리로' }}
-            overline="ROSTER"
-            title={`${data.courseTitle} 명단`}
-            subtitle={
-              <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
-                <span>
-                  {[
-                    data.startDate ? formatKoreanDate(data.startDate) : undefined,
-                    data.place,
-                    `정원 ${data.capacity}명`,
-                    `확정 ${data.confirmedCount}명`,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-                <StatusChip
-                  tone={data.status === 'OPEN' ? 'outlineSuccess' : 'neutral'}
-                  label={sessionStatusLabel(data.status)}
-                />
-              </Stack>
-            }
-          />
+          <Box
+            sx={{
+              display: 'flex',
+              flexDirection: { xs: 'column', sm: 'row' },
+              alignItems: { sm: 'flex-start' },
+              gap: { xs: 2, sm: 3 },
+            }}
+          >
+            {data.startDate && <SessionDateBlock date={data.startDate} size="lg" />}
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <PageHeader
+                backTo={{ to: '/admin', label: '과정 관리로' }}
+                title={data.courseTitle}
+                titleAddon={
+                  <StatusChip
+                    tone={data.status === 'OPEN' ? 'open' : 'muted'}
+                    label={sessionStatusLabel(data.status)}
+                  />
+                }
+                meta={[
+                  { label: '장소', value: data.place ?? '-' },
+                  { label: '정원', value: `${data.capacity}명` },
+                  { label: '확정', value: `${data.confirmedCount}명` },
+                  { label: '수료', value: `${completedCount}명` },
+                ]}
+              />
+            </Box>
+          </Box>
           {noticeAlert}
           {loading && <CircularProgress size={20} aria-label="다시 불러오는 중" sx={{ mb: 1 }} />}
 
@@ -194,20 +207,20 @@ function RosterContent({ sessionId }: { sessionId: number }) {
             actions={
               <Button
                 variant="contained"
-                onClick={handleComplete}
-                // D-28: 종료(CLOSED) 회차도 수료 가능하므로 회차 상태는 보지 않는다.
-                disabled={notStarted || busy || submitIds.length === 0}
+                onClick={handleCompleteClick}
+                // D-28·D-36: 회차 상태·시작일과 관계없이 수료할 수 있다.
+                disabled={busy || submitIds.length === 0}
+                sx={{
+                  bgcolor: 'seal.main',
+                  color: '#fff',
+                  '&:hover': { bgcolor: 'seal.main', filter: 'brightness(0.92)' },
+                }}
               >
                 선택한 {submitIds.length}명 수료 처리
               </Button>
             }
           />
-          {notStarted && (
-            <Alert severity="info" sx={{ mb: 1.5 }}>
-              회차 시작일부터 수료 처리할 수 있습니다.
-            </Alert>
-          )}
-          <Paper>
+          <Paper variant="outlined">
             <TableContainer>
               <Table size="small" aria-label="확정·수료 명단">
                 <TableHead>
@@ -250,7 +263,7 @@ function RosterContent({ sessionId }: { sessionId: number }) {
                           <TableCell>{entry.employeeNo ?? '-'}</TableCell>
                           <TableCell>
                             <StatusChip
-                              tone={entry.status === 'CONFIRMED' ? 'success' : 'primary'}
+                              tone={entry.status === 'CONFIRMED' ? 'confirmed' : 'completed'}
                               label={enrollmentStatusLabel(entry.status)}
                             />
                           </TableCell>
@@ -264,11 +277,11 @@ function RosterContent({ sessionId }: { sessionId: number }) {
           </Paper>
 
           <Box sx={{ mt: 4 }}>
-            <SectionHeader title="대기자" count={waiting.length} />
+            <SectionHeader title="대기" count={waiting.length} />
             {waiting.length === 0 ? (
               <EmptyState title="대기자가 없습니다" />
             ) : (
-              <Paper>
+              <Paper variant="outlined">
                 <TableContainer>
                   <Table size="small" aria-label="대기 명단">
                     <TableHead>
@@ -292,6 +305,18 @@ function RosterContent({ sessionId }: { sessionId: number }) {
               </Paper>
             )}
           </Box>
+          <ConfirmDialog
+            open={confirmOpen}
+            title="시작 전 회차 수료"
+            message={`아직 시작하지 않은 회차입니다. ${submitIds.length}명을 수료 처리할까요?`}
+            confirmLabel="수료 처리"
+            confirmColor="seal"
+            onClose={() => setConfirmOpen(false)}
+            onConfirm={async () => {
+              setConfirmOpen(false);
+              await submit();
+            }}
+          />
         </>
       ) : null}
     </Box>

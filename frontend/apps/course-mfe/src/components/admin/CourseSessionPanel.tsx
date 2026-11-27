@@ -1,24 +1,12 @@
 import type { SessionResponse } from '@eduhub/api-client';
-import {
-  Alert,
-  Box,
-  Button,
-  Chip,
-  CircularProgress,
-  Paper,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Typography,
-} from '@mui/material';
+import { Alert, Box, Button, Chip, CircularProgress, Paper, Stack, Typography } from '@mui/material';
 import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useAdminCourseDetail } from '../../hooks/useAdminCourseDetail';
 import { useCourseAdminActions } from '../../hooks/useCourseAdminActions';
+import { EmptyState } from '../../shared/ui/EmptyState';
+import { SectionHeader } from '../../shared/ui/SectionHeader';
+import { SessionDateBlock } from '../../shared/ui/SessionDateBlock';
 import { StatusChip } from '../../shared/ui/StatusChip';
 import { STATUS_LABELS, statusTone } from './statusLabels';
 import ConfirmDialog from '../../shared/ConfirmDialog';
@@ -61,24 +49,24 @@ export default function CourseSessionPanel({ courseId, onCourseChanged, onNotify
   const openSessionCount = sessions.filter((s) => s.status === 'OPEN').length;
 
   return (
-    <Paper sx={{ p: { xs: 2, sm: 3 } }} component="section" aria-label="과정 상세 관리">
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ alignItems: { sm: 'center' }, mb: 1 }}>
-        <Typography variant="h6" component="h2" sx={{ flex: 1, fontWeight: 700 }}>
-          {course.title}
-        </Typography>
-        <Stack direction="row" spacing={1}>
-          <Chip size="small" label={course.category} variant="outlined" />
-          <StatusChip
-            tone={statusTone(course.status)}
-            label={STATUS_LABELS[course.status ?? ''] ?? course.status ?? ''}
-          />
-        </Stack>
-      </Stack>
+    <Box component="section" aria-label="과정 상세 관리">
+      <SectionHeader
+        title={course.title ?? ''}
+        actions={
+          <Stack direction="row" spacing={1}>
+            <Chip size="small" label={course.category} variant="outlined" />
+            <StatusChip
+              tone={statusTone(course.status)}
+              label={STATUS_LABELS[course.status ?? ''] ?? course.status ?? ''}
+            />
+          </Stack>
+        }
+      />
       <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'pre-wrap', mb: 2 }}>
         {course.description || '설명 없음'}
       </Typography>
 
-      <Stack direction="row" spacing={1} sx={{ mb: 3, flexWrap: 'wrap' }}>
+      <Stack direction="row" spacing={1} sx={{ mb: 4, flexWrap: 'wrap' }}>
         <Button variant="outlined" onClick={() => setEditCourseOpen(true)} disabled={closed}>
           과정 수정
         </Button>
@@ -92,82 +80,88 @@ export default function CourseSessionPanel({ courseId, onCourseChanged, onNotify
         </Alert>
       )}
 
-      <Stack direction="row" sx={{ alignItems: 'center', mb: 1 }}>
-        <Typography variant="subtitle1" component="h3" sx={{ flex: 1, fontWeight: 700 }}>
-          회차 ({sessions.length})
-        </Typography>
-        <Button variant="contained" size="small" onClick={() => setSessionDialog({ mode: 'create' })} disabled={closed}>
-          회차 등록
-        </Button>
-      </Stack>
-      <TableContainer sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }}>
-        <Table size="small" aria-label="회차 목록">
-          <TableHead>
-            <TableRow>
-              <TableCell>시작일</TableCell>
-              <TableCell>장소</TableCell>
-              <TableCell align="right">정원</TableCell>
-              <TableCell>상태</TableCell>
-              <TableCell align="right">작업</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {sessions.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={5} align="center">
-                  등록된 회차가 없습니다.
-                </TableCell>
-              </TableRow>
-            ) : (
-              sessions.map((session) => {
-                const sessionClosed = session.status === 'CLOSED';
-                return (
-                  <TableRow key={session.id}>
-                    <TableCell>{session.startDate}</TableCell>
-                    <TableCell>{session.place}</TableCell>
-                    <TableCell align="right">{session.capacity}</TableCell>
-                    <TableCell>
-                      <StatusChip
-                        tone={statusTone(session.status)}
-                        label={STATUS_LABELS[session.status ?? ''] ?? session.status ?? ''}
-                      />
-                    </TableCell>
-                    <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                      {/* FR-08, D-34: 종료된 회차도 수료 처리할 수 있으므로 항상 연다 */}
-                      <Button
-                        size="small"
-                        color="primary"
-                        component={RouterLink}
-                        to={`/admin/sessions/${session.id}/roster`}
-                        aria-label={`${session.startDate} 회차 명단`}
-                      >
-                        명단
-                      </Button>
-                      <Button
-                        size="small"
-                        onClick={() => setSessionDialog({ mode: 'edit', session })}
-                        disabled={sessionClosed}
-                        aria-label={`${session.startDate} 회차 수정`}
-                      >
-                        수정
-                      </Button>
-                      <Button
-                        size="small"
-                        color="error"
-                        onClick={() => setCloseSessionTarget(session)}
-                        disabled={sessionClosed}
-                        aria-label={`${session.startDate} 회차 종료`}
-                      >
-                        종료
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                );
-              })
-            )}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <SectionHeader
+        title="회차"
+        count={sessions.length}
+        actions={
+          <Button
+            variant="contained"
+            size="small"
+            onClick={() => setSessionDialog({ mode: 'create' })}
+            disabled={closed}
+          >
+            회차 등록
+          </Button>
+        }
+      />
+      {sessions.length === 0 ? (
+        <EmptyState title="등록된 회차가 없습니다" />
+      ) : (
+        <Paper variant="outlined" component="ul" aria-label="회차 목록" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+          {sessions.map((session, index) => {
+            const sessionClosed = session.status === 'CLOSED';
+            return (
+              <Box
+                component="li"
+                key={session.id}
+                sx={{
+                  display: 'flex',
+                  flexDirection: { xs: 'column', sm: 'row' },
+                  alignItems: { sm: 'center' },
+                  gap: 2,
+                  p: 2,
+                  borderTop: index === 0 ? 0 : 1,
+                  borderColor: 'divider',
+                }}
+              >
+                {session.startDate && <SessionDateBlock date={session.startDate} size="md" />}
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography sx={{ fontWeight: 600 }}>{session.place}</Typography>
+                  <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', mt: 0.5 }}>
+                    <Typography variant="body2" color="text.secondary">
+                      정원 {session.capacity}명
+                    </Typography>
+                    <StatusChip
+                      tone={statusTone(session.status)}
+                      label={STATUS_LABELS[session.status ?? ''] ?? session.status ?? ''}
+                    />
+                  </Stack>
+                </Box>
+                <Stack direction="row" spacing={0.5} sx={{ whiteSpace: 'nowrap' }}>
+                  {/* FR-08, D-34: 종료된 회차도 수료 처리할 수 있으므로 항상 연다 */}
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="primary"
+                    component={RouterLink}
+                    to={`/admin/sessions/${session.id}/roster`}
+                    aria-label={`${session.startDate} 회차 명단`}
+                  >
+                    명단
+                  </Button>
+                  <Button
+                    size="small"
+                    onClick={() => setSessionDialog({ mode: 'edit', session })}
+                    disabled={sessionClosed}
+                    aria-label={`${session.startDate} 회차 수정`}
+                  >
+                    수정
+                  </Button>
+                  <Button
+                    size="small"
+                    color="error"
+                    onClick={() => setCloseSessionTarget(session)}
+                    disabled={sessionClosed}
+                    aria-label={`${session.startDate} 회차 종료`}
+                  >
+                    종료
+                  </Button>
+                </Stack>
+              </Box>
+            );
+          })}
+        </Paper>
+      )}
 
       <CourseFormDialog
         open={editCourseOpen}
@@ -229,6 +223,6 @@ export default function CourseSessionPanel({ courseId, onCourseChanged, onNotify
           onNotify('회차를 종료했습니다.');
         }}
       />
-    </Paper>
+    </Box>
   );
 }

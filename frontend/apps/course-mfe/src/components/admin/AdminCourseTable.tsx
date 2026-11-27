@@ -84,7 +84,10 @@ export default function AdminCourseTable({
                 onClick={() => onSelect(course.id!)}
                 sx={{
                   cursor: 'pointer',
-                  '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'primary.light' },
+                  '&.Mui-selected, &.Mui-selected:hover': {
+                    bgcolor: 'primary.light',
+                    boxShadow: (theme) => `inset 3px 0 0 ${theme.palette.primary.main}`,
+                  },
                 }}
               >
                 <TableCell>{course.id}</TableCell>
