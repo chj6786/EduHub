@@ -2,12 +2,18 @@ import type { MyEnrollmentResponse } from '@eduhub/api-client';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { enrollmentApi } from '../../api/enrollmentApi';
+import { useAuth } from '../../auth/useAuth';
 import { ApiError } from '../../shared/apiError';
 import { useMyEnrollments } from './useMyEnrollments';
 
 vi.mock('../../api/enrollmentApi', () => ({
   enrollmentApi: { myEnrollments: vi.fn() },
 }));
+
+vi.mock('../../auth/useAuth', () => ({ useAuth: vi.fn() }));
+
+const authMock = vi.mocked(useAuth);
+const setUser = (id: number) => authMock.mockReturnValue({ user: { id } } as ReturnType<typeof useAuth>);
 
 const listMock = vi.mocked(enrollmentApi.myEnrollments);
 type Res = Awaited<ReturnType<typeof enrollmentApi.myEnrollments>>;
@@ -23,6 +29,7 @@ const item = (id: number, status: MyEnrollmentResponse['status']): MyEnrollmentR
 describe('useMyEnrollments', () => {
   beforeEach(() => {
     listMock.mockReset();
+    setUser(1);
   });
 
   it('status 필터를 그대로 전달하고 내역을 불러온다', async () => {
@@ -199,6 +206,39 @@ describe('useMyEnrollments', () => {
     });
     expect(result.current.loading).toBe(false);
     expect(result.current.data).toEqual([item(2, 'CONFIRMED')]);
+  });
+
+  it('필터를 A→B→A로 바꾸면 B 응답 전에 돌아온 A도 loading이 true다', async () => {
+    listMock.mockResolvedValueOnce({ data: [item(1, 'WAITING')] } as Res);
+    listMock.mockReturnValueOnce(new Promise<Res>(() => undefined));
+    listMock.mockReturnValueOnce(new Promise<Res>(() => undefined));
+    const { result, rerender } = renderHook(({ s }) => useMyEnrollments(s), {
+      initialProps: { s: 'WAITING' as 'WAITING' | 'CONFIRMED' },
+    });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    rerender({ s: 'CONFIRMED' });
+    rerender({ s: 'WAITING' });
+    expect(result.current.loading).toBe(true);
+  });
+
+  it('사용자가 바뀌면 첫 렌더부터 이전 사용자의 data가 보이지 않고 다시 조회한다', async () => {
+    listMock.mockResolvedValueOnce({ data: [item(1, 'CONFIRMED')] } as Res);
+    listMock.mockReturnValueOnce(new Promise<Res>(() => undefined));
+    const seen: Array<{ loading: boolean; data: MyEnrollmentResponse[] }> = [];
+    const { result, rerender } = renderHook(() => {
+      const r = useMyEnrollments('CONFIRMED');
+      seen.push({ loading: r.loading, data: r.data });
+      return r;
+    }, {});
+    await waitFor(() => expect(result.current.data).toEqual([item(1, 'CONFIRMED')]));
+
+    seen.length = 0;
+    setUser(2);
+    rerender();
+    expect(seen[0]).toEqual({ loading: true, data: [] });
+    expect(result.current.loading).toBe(true);
+    expect(listMock).toHaveBeenCalledTimes(2);
   });
 
   // 한계: React 18은 언마운트된 컴포넌트의 setState 경고를 내지 않는다. 이 테스트는 "오류·경고 없음"만 확인하며,
