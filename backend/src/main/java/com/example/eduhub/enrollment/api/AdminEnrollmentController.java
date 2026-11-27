@@ -53,15 +53,13 @@ public class AdminEnrollmentController {
     return rosterService.roster(sessionId);
   }
 
-  @Operation(summary = "수료 처리 (되는 사람만 처리하고 안 되는 사람은 사유와 함께 반환, 종료된 회차도 가능)")
+  @Operation(
+      summary = "수료 처리 (되는 사람만 처리하고 안 되는 사람은 사유와 함께 반환)",
+      description = "회차 시작일·상태와 관계없이 확정자를 수료 처리한다(D-36).")
   @ApiResponse(responseCode = "200", description = "처리됨 (completed, failed)")
   @ApiResponse(
       responseCode = "400",
       description = "입력값 오류 (VALIDATION_ERROR, INVALID_REQUEST)",
-      content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-  @ApiResponse(
-      responseCode = "409",
-      description = "회차가 아직 시작하지 않음 (SESSION_NOT_STARTED)",
       content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
   @PostMapping("/completions")
   public CompletionResult complete(

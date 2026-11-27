@@ -11,7 +11,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.eduhub.auth.config.SecurityConfig;
-import com.example.eduhub.common.error.ConflictException;
 import com.example.eduhub.common.error.NotFoundException;
 import com.example.eduhub.common.error.SecurityErrorHandlers;
 import com.example.eduhub.course.domain.CourseSessionStatus;
@@ -228,16 +227,6 @@ class AdminEnrollmentControllerTest {
     postCompletions("{\"employeeIds\":[1]}")
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
-  }
-
-  @Test
-  void complete_notStarted_returns409() throws Exception {
-    given(rosterService.complete(eq(5L), any(CompletionRequest.class)))
-        .willThrow(new ConflictException("SESSION_NOT_STARTED", "아직 시작하지 않았습니다."));
-
-    postCompletions("{\"employeeIds\":[1]}")
-        .andExpect(status().isConflict())
-        .andExpect(jsonPath("$.code").value("SESSION_NOT_STARTED"));
   }
 
   @Test
