@@ -7,14 +7,24 @@ interface SectionHeaderProps {
   actions?: ReactNode;
 }
 
-// UI-06: 섹션 제목. 예: "확정자 1"
+// UI-07: 구역 제목. 제목 옆 숫자는 조용하게, 아래에 잉크색 1px 선.
 export function SectionHeader({ title, count, actions }: SectionHeaderProps) {
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
+    <Box
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 1,
+        pb: 1,
+        mb: 2,
+        borderBottom: '1px solid',
+        borderBottomColor: 'text.primary',
+      }}
+    >
       <Typography variant="h6" component="h2" sx={{ flex: 1 }}>
         {title}
         {count !== undefined && (
-          <Box component="span" sx={{ color: 'primary.main', ml: 1 }}>
+          <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400, ml: 1 }}>
             {count}
           </Box>
         )}
