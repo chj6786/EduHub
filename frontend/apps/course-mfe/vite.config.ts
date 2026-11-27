@@ -22,5 +22,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // user.type과 MUI Select를 쓰는 테스트가 병렬 실행에서 기본 5초를 넘길 때가 있다.
+    testTimeout: 15000,
   },
 });
