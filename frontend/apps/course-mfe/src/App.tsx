@@ -1,8 +1,11 @@
 import { AppBar, Box, Button, Container, Toolbar, Typography } from '@mui/material';
+import { useState } from 'react';
 import { Link as RouterLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from './auth/useAuth';
 import { LoginPage } from './auth/LoginPage';
 import { RequireAuth } from './auth/RequireAuth';
+import { EnrollButton, EnrollmentStatusProvider } from './enrollment/EnrollButton';
+import MyEnrollmentsPage from './enrollment/MyEnrollmentsPage';
 import CourseDetailPage from './pages/CourseDetailPage';
 import CourseListPage from './pages/CourseListPage';
 import AdminCoursePage from './pages/admin/AdminCoursePage';
@@ -72,11 +75,32 @@ function CourseDetailRoute() {
   const { courseId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+  // 신청 뒤 상세(남은 자리)를 다시 불러오라는 신호.
+  const [reloadKey, setReloadKey] = useState(0);
   const id = Number(courseId);
   if (!Number.isInteger(id) || id <= 0) return <NotFound />;
   // 앱 안에서 들어왔으면 이전 화면(검색 조건 포함)으로, 직접 열었으면 목록으로 간다.
   const handleBack = () => (location.key === 'default' ? navigate('/courses') : navigate(-1));
-  return <CourseDetailPage courseId={id} onBack={handleBack} />;
+  // 신청 버튼은 enrollment/ 소관이라 슬롯으로 꽂는다. 내 신청 내역은 Provider가 한 번만 조회한다 (D-31).
+  return (
+    <EnrollmentStatusProvider onEnrolled={() => setReloadKey((k) => k + 1)}>
+      <CourseDetailPage
+        courseId={id}
+        onBack={handleBack}
+        reloadKey={reloadKey}
+        renderSessionAction={(session, course) =>
+          session.id === undefined ? null : (
+            <EnrollButton
+              sessionId={session.id}
+              startDate={session.startDate ?? ''}
+              sessionStatus={session.status ?? ''}
+              courseStatus={course.status ?? ''}
+            />
+          )
+        }
+      />
+    </EnrollmentStatusProvider>
+  );
 }
 
 function NotFound() {
@@ -105,10 +129,7 @@ export default function App() {
           path="/my/enrollments"
           element={
             <RequireAuth>
-              {/* T6에서 MyEnrollmentsPage로 교체 */}
-              <Container maxWidth="md" sx={{ py: 4 }}>
-                <Typography>준비 중</Typography>
-              </Container>
+              <MyEnrollmentsPage />
             </RequireAuth>
           }
         />

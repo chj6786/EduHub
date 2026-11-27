@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,11 +6,15 @@ import App from './App';
 import { authApi } from './api/authApi';
 import { tokenStore } from './api/tokenStore';
 import { AuthProvider } from './auth/AuthContext';
+import { useEnroll } from './enrollment/hooks/useEnroll';
+import { useMyEnrollments } from './enrollment/hooks/useMyEnrollments';
 import { useCourseDetail } from './hooks/useCourseDetail';
 import { useCourses } from './hooks/useCourses';
 
 vi.mock('./api/authApi', () => ({ authApi: { login: vi.fn(), me: vi.fn() } }));
 vi.mock('./hooks/useCourses', () => ({ useCourses: vi.fn() }));
+vi.mock('./enrollment/hooks/useEnroll', () => ({ useEnroll: vi.fn() }));
+vi.mock('./enrollment/hooks/useMyEnrollments', () => ({ useMyEnrollments: vi.fn() }));
 vi.mock('./hooks/useCourseDetail', () => ({ useCourseDetail: vi.fn() }));
 // 관리자 화면 안의 데이터 조회는 이 테스트의 관심사가 아니다.
 vi.mock('./pages/admin/AdminCoursePage', () => ({ default: () => <div>관리자 화면</div> }));
@@ -22,7 +26,10 @@ function LocationProbe() {
 
 function setup(url: string | string[]) {
   return render(
-    <MemoryRouter initialEntries={Array.isArray(url) ? url : [url]} initialIndex={Array.isArray(url) ? url.length - 1 : 0}>
+    <MemoryRouter
+      initialEntries={Array.isArray(url) ? url : [url]}
+      initialIndex={Array.isArray(url) ? url.length - 1 : 0}
+    >
       <LocationProbe />
       <AuthProvider>
         <App />
@@ -51,8 +58,16 @@ describe('App', () => {
       loading: false,
       error: null,
     });
+    vi.mocked(useEnroll).mockReturnValue({ pending: false, error: null, enroll: vi.fn(), reset: vi.fn() });
+    vi.mocked(useMyEnrollments).mockReturnValue({ data: [], loading: false, error: null, reload: vi.fn() });
     vi.mocked(useCourseDetail).mockReturnValue({
-      data: { id: 7, title: 'JPA 상세', category: '개발', status: 'OPEN', sessions: [] },
+      data: {
+        id: 7,
+        title: 'JPA 상세',
+        category: '개발',
+        status: 'OPEN',
+        sessions: [{ id: 10, startDate: '2099-01-01', place: 'A동', capacity: 5, remainingSeats: 5, status: 'OPEN' }],
+      },
       loading: false,
       error: null,
       notFound: false,
@@ -70,7 +85,7 @@ describe('App', () => {
 
     await user.click(screen.getByRole('cell', { name: 'JPA 기초' }));
     expect(screen.getByRole('heading', { name: 'JPA 상세' })).toBeInTheDocument();
-    expect(useCourseDetail).toHaveBeenCalledWith(7);
+    expect(useCourseDetail).toHaveBeenCalledWith(7, 0);
 
     await user.click(screen.getByRole('button', { name: /과정 목록으로/ }));
     expect(screen.getByRole('heading', { name: '교육과정' })).toBeInTheDocument();
@@ -116,15 +131,21 @@ describe('App', () => {
     expect(screen.getByTestId('loc')).toHaveTextContent('/courses?keyword=JPA&page=2');
   });
 
+  it('상세 화면의 회차 행에 신청 슬롯이 연결된다(비로그인은 로그인 링크)', () => {
+    setup('/courses/7');
+    expect(screen.getByRole('link', { name: '로그인 후 신청' })).toHaveAttribute('href', '/login');
+  });
+
   it('/my/enrollments: 비로그인이면 /login으로 간다', () => {
     setup('/my/enrollments');
     expect(screen.getByTestId('loc')).toHaveTextContent('/login');
   });
 
-  it('/my/enrollments: 로그인하면 자리표시자를 보인다', async () => {
+  it('/my/enrollments: 로그인하면 내 신청 내역 화면을 보인다', async () => {
     loginAs('EMPLOYEE', '홍길동');
     setup('/my/enrollments');
-    expect(await screen.findByText('준비 중')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '내 신청 내역' })).toBeInTheDocument();
+    expect(screen.getByText('신청 내역이 없습니다.')).toBeInTheDocument();
   });
 
   it('관리자가 /admin에 가면 관리 화면이 보인다', async () => {
@@ -181,5 +202,60 @@ describe('App', () => {
       expect(screen.queryByRole('link', { name: '과정 관리' })).not.toBeInTheDocument();
       expect(screen.getByRole('link', { name: '로그인' })).toBeInTheDocument();
     });
+  });
+
+  it('로그인 상태에서 과정·회차 상태에 따라 신청 버튼이 활성 또는 마감이다', async () => {
+    loginAs('EMPLOYEE', '홍길동');
+    const session = (id: number, status: string) => ({
+      id,
+      startDate: '2099-01-01',
+      place: `장소${id}`,
+      capacity: 5,
+      remainingSeats: 5,
+      status,
+    });
+    const detail = (courseStatus: string, sessionStatuses: string[]) =>
+      vi.mocked(useCourseDetail).mockReturnValue({
+        data: {
+          id: 7,
+          title: 'JPA 상세',
+          category: '개발',
+          status: courseStatus,
+          sessions: sessionStatuses.map((st, i) => session(i + 1, st)),
+        } as never,
+        loading: false,
+        error: null,
+        notFound: false,
+      });
+
+    // 과정 OPEN: 회차 OPEN은 신청, 회차 CLOSED는 마감
+    detail('OPEN', ['OPEN', 'CLOSED']);
+    const first = setup('/courses/7');
+    expect(await screen.findByRole('button', { name: '신청' })).toBeEnabled();
+    expect(screen.getAllByRole('button', { name: '신청 마감' })).toHaveLength(1);
+    const rows = screen.getAllByRole('row');
+    expect(within(rows[1]).getByRole('button', { name: '신청' })).toBeEnabled();
+    expect(within(rows[2]).getByRole('button', { name: '신청 마감' })).toBeDisabled();
+    first.unmount();
+
+    // 과정 CLOSED: 회차가 OPEN이어도 모두 마감
+    detail('CLOSED', ['OPEN', 'OPEN']);
+    setup('/courses/7');
+    expect(await screen.findAllByRole('button', { name: '신청 마감' })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: '신청' })).not.toBeInTheDocument();
+  });
+
+  it('신청하면 상세를 다시 불러오라고 reloadKey를 올린다', async () => {
+    const user = userEvent.setup();
+    loginAs('EMPLOYEE', '홍길동');
+    const enroll = vi.fn().mockResolvedValue({ id: 1, status: 'CONFIRMED' });
+    vi.mocked(useEnroll).mockReturnValue({ pending: false, error: null, enroll, reset: vi.fn() });
+    setup('/courses/7');
+
+    await user.click(await screen.findByRole('button', { name: '신청' }));
+
+    expect(enroll).toHaveBeenCalledWith(10);
+    expect(await screen.findByText('확정되었습니다.')).toBeInTheDocument();
+    expect(vi.mocked(useCourseDetail)).toHaveBeenLastCalledWith(7, 1);
   });
 });

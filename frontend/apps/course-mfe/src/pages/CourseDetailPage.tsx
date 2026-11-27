@@ -1,3 +1,4 @@
+import type { CourseDetailResponse, SessionResponse } from '@eduhub/api-client';
 import {
   Alert,
   Box,
@@ -14,18 +15,29 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
+import type { ReactNode } from 'react';
 import { STATUS_LABELS } from '../constants/status';
 import { useCourseDetail } from '../hooks/useCourseDetail';
 
 export interface CourseDetailPageProps {
   courseId: number;
   onBack: () => void;
+  /** 회차 행마다 "신청" 열에 그릴 내용. 신청 기능은 enrollment/가 App.tsx에서 꽂는다(D-31). 없으면 열을 만들지 않는다. */
+  renderSessionAction?: (session: SessionResponse, course: CourseDetailResponse) => ReactNode;
+  /** 값이 바뀌면 상세를 조용히 다시 불러온다(화면은 그대로 두고 데이터만 갱신). 신청 뒤 남은 자리 갱신에 쓴다. */
+  reloadKey?: number;
 }
 
 /** 과정 상세와 회차 화면 (FR-02). 데이터는 useCourseDetail로만 가져온다. */
-export default function CourseDetailPage({ courseId, onBack }: CourseDetailPageProps) {
-  const { data, loading, error, notFound } = useCourseDetail(courseId);
+export default function CourseDetailPage({
+  courseId,
+  onBack,
+  renderSessionAction,
+  reloadKey = 0,
+}: CourseDetailPageProps) {
+  const { data, loading, error, notFound } = useCourseDetail(courseId, reloadKey);
   const sessions = data?.sessions ?? [];
+  const columnCount = renderSessionAction ? 6 : 5;
 
   return (
     <Container maxWidth="md" sx={{ py: 4 }}>
@@ -77,12 +89,13 @@ export default function CourseDetailPage({ courseId, onBack }: CourseDetailPageP
                       남은 자리
                     </TableCell>
                     <TableCell width={100}>상태</TableCell>
+                    {renderSessionAction && <TableCell width={160}>신청</TableCell>}
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {sessions.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={5} align="center">
+                      <TableCell colSpan={columnCount} align="center">
                         등록된 회차가 없습니다.
                       </TableCell>
                     </TableRow>
@@ -100,6 +113,7 @@ export default function CourseDetailPage({ courseId, onBack }: CourseDetailPageP
                             color={session.status === 'OPEN' ? 'success' : 'default'}
                           />
                         </TableCell>
+                        {renderSessionAction && <TableCell>{renderSessionAction(session, data)}</TableCell>}
                       </TableRow>
                     ))
                   )}
