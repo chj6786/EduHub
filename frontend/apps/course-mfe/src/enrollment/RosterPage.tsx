@@ -1,0 +1,283 @@
+import type { RosterEntry, RosterResponse } from '@eduhub/api-client';
+import {
+  Alert,
+  Box,
+  Button,
+  Checkbox,
+  Chip,
+  CircularProgress,
+  Container,
+  Link,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Typography,
+} from '@mui/material';
+import { useState } from 'react';
+import { Link as RouterLink, useParams } from 'react-router-dom';
+import { toApiError } from '../shared/apiError';
+import { todayString } from '../shared/date';
+import { useCompleteSession } from './hooks/useCompleteSession';
+import { useRoster } from './hooks/useRoster';
+import { completionFailureLabel, enrollmentErrorMessage, enrollmentStatusLabel, sessionStatusLabel } from './labels';
+
+// 회차 명단·수료 처리 (FR-08, D-24, UI-05 4절). 관리자 전용이며 실제 차단은 서버의 401·403이 한다(D-34).
+
+type Notice = { severity: 'success' | 'error'; text: string; failures?: string[] };
+
+function nameOf(entry: RosterEntry): string {
+  return entry.name ?? `이름 없음 (사원 ID ${entry.employeeId})`;
+}
+
+/** 실패 목록에 쓰는 이름. 명단에서 못 찾으면 사원 ID. */
+function failureTarget(entry: RosterEntry | undefined, employeeId?: number): string {
+  if (!entry) return `사원 ID ${employeeId}`;
+  if (entry.name) return entry.employeeNo ? `${entry.name} (${entry.employeeNo})` : entry.name;
+  return entry.employeeNo ?? `사원 ID ${entry.employeeId}`;
+}
+
+function NotFoundNotice() {
+  return (
+    <Container maxWidth="md" sx={{ py: 4 }}>
+      <Alert severity="error" sx={{ mb: 2 }}>
+        회차를 찾을 수 없습니다.
+      </Alert>
+      <Link component={RouterLink} to="/admin">
+        과정 관리로
+      </Link>
+    </Container>
+  );
+}
+
+export default function RosterPage() {
+  const { sessionId } = useParams();
+  const id = /^\d+$/.test(sessionId ?? '') ? Number(sessionId) : 0;
+  if (!Number.isSafeInteger(id) || id <= 0) return <NotFoundNotice />;
+  // key로 회차가 바뀌면 선택·결과 상태를 새로 시작한다.
+  return <RosterContent key={id} sessionId={id} />;
+}
+
+function RosterContent({ sessionId }: { sessionId: number }) {
+  const { data, loading, error, reload } = useRoster(sessionId);
+  const { pending, complete } = useCompleteSession();
+  const [selected, setSelected] = useState<number[]>([]);
+  const [notice, setNotice] = useState<Notice | null>(null);
+
+  const confirmed = data?.confirmed ?? [];
+  const waiting = data?.waiting ?? [];
+  const checkableIds = confirmed
+    .filter((e) => e.status === 'CONFIRMED' && e.employeeId !== undefined)
+    .map((e) => e.employeeId as number);
+  // D-24: 시작일 당일부터 가능. 문자열 비교(YYYY-MM-DD)로 충분하다.
+  const notStarted = !!data?.startDate && data.startDate > todayString();
+  // 처리 중이거나 수료 후 다시 불러오는 중에는 낡은 명단 위에서 다시 제출하지 못하게 막는다.
+  const busy = pending || loading;
+  // 실제로 제출할 인원: 선택 중 현재 확정자만. 라벨과 버튼 활성 조건도 이 값을 쓴다.
+  const submitIds = selected.filter((eid) => checkableIds.includes(eid));
+  const allChecked = checkableIds.length > 0 && checkableIds.every((eid) => selected.includes(eid));
+
+  const toggle = (employeeId: number) =>
+    setSelected((prev) => (prev.includes(employeeId) ? prev.filter((x) => x !== employeeId) : [...prev, employeeId]));
+  const toggleAll = () => setSelected(allChecked ? [] : checkableIds);
+
+  // 성공·실패 모두 결과를 보여 주고 선택을 해제한 뒤 다시 불러온다. 결과는 서버 응답 그대로 쓴다.
+  const handleComplete = async () => {
+    const entries = [...confirmed, ...waiting];
+    try {
+      // 제출 직전에 현재 확정자만 남긴다(명단이 바뀌었을 수 있다). 남는 사람이 없으면 선택을 지운다.
+      if (submitIds.length === 0) {
+        setSelected([]);
+        return;
+      }
+      const result = await complete(sessionId, submitIds);
+      const failures = (result.failed ?? []).map(
+        (f) =>
+          `${failureTarget(
+            entries.find((e) => e.employeeId === f.employeeId),
+            f.employeeId,
+          )}: ${completionFailureLabel(f.reason)}`,
+      );
+      setNotice({
+        severity: failures.length > 0 ? 'error' : 'success',
+        text: `${(result.completed ?? []).length}명을 수료 처리했습니다.`,
+        failures,
+      });
+    } catch (e) {
+      const text = enrollmentErrorMessage(toApiError(e));
+      setNotice(text ? { severity: 'error', text } : null);
+    }
+    setSelected([]);
+    reload();
+  };
+
+  return (
+    <Container maxWidth="md" sx={{ py: 4 }}>
+      <Link component={RouterLink} to="/admin" sx={{ display: 'inline-block', mb: 2 }}>
+        과정 관리로
+      </Link>
+
+      {notice && (
+        <Alert severity={notice.severity} sx={{ mb: 2 }} onClose={() => setNotice(null)}>
+          {notice.text}
+          {notice.failures && notice.failures.length > 0 && (
+            <Box component="ul" aria-label="수료 실패 목록" sx={{ m: 0, pl: 2 }}>
+              {notice.failures.map((text) => (
+                <li key={text}>{text}</li>
+              ))}
+            </Box>
+          )}
+        </Alert>
+      )}
+
+      {loading && !data ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
+          <CircularProgress aria-label="불러오는 중" />
+        </Box>
+      ) : error ? (
+        error.code === 'NOT_FOUND' ? (
+          <Alert severity="error">회차를 찾을 수 없습니다.</Alert>
+        ) : (
+          <Alert severity="error">
+            명단을 불러오지 못했습니다. ({enrollmentErrorMessage(error) ?? '로그인이 필요합니다.'})
+          </Alert>
+        )
+      ) : data ? (
+        <>
+          <Header data={data} />
+          {loading && <CircularProgress size={20} aria-label="다시 불러오는 중" sx={{ mt: 1 }} />}
+
+          <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mt: 3, mb: 1 }}>
+            <Typography variant="h6" component="h2" sx={{ flex: 1 }}>
+              확정·수료 ({confirmed.length})
+            </Typography>
+            <Button
+              variant="contained"
+              onClick={handleComplete}
+              // D-28: 종료(CLOSED) 회차도 수료 가능하므로 회차 상태는 보지 않는다.
+              disabled={notStarted || busy || submitIds.length === 0}
+            >
+              선택한 {submitIds.length}명 수료 처리
+            </Button>
+          </Stack>
+          {notStarted && (
+            <Alert severity="info" sx={{ mb: 1 }}>
+              회차 시작일부터 수료 처리할 수 있습니다.
+            </Alert>
+          )}
+          <TableContainer>
+            <Table size="small" aria-label="확정·수료 명단">
+              <TableHead>
+                <TableRow>
+                  <TableCell padding="checkbox">
+                    <Checkbox
+                      checked={allChecked}
+                      indeterminate={selected.length > 0 && !allChecked}
+                      disabled={checkableIds.length === 0 || busy}
+                      onChange={toggleAll}
+                      slotProps={{ input: { 'aria-label': '확정자 전체 선택' } }}
+                    />
+                  </TableCell>
+                  <TableCell>사번</TableCell>
+                  <TableCell>이름</TableCell>
+                  <TableCell width={100}>상태</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {confirmed.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={4} align="center">
+                      확정된 신청자가 없습니다.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  confirmed.map((entry) => {
+                    const canCheck = entry.status === 'CONFIRMED' && entry.employeeId !== undefined;
+                    return (
+                      <TableRow key={entry.enrollmentId}>
+                        <TableCell padding="checkbox">
+                          <Checkbox
+                            checked={canCheck && selected.includes(entry.employeeId as number)}
+                            disabled={!canCheck || busy}
+                            onChange={() => toggle(entry.employeeId as number)}
+                            slotProps={{ input: { 'aria-label': `${nameOf(entry)} 선택` } }}
+                          />
+                        </TableCell>
+                        <TableCell>{entry.employeeNo ?? '-'}</TableCell>
+                        <TableCell>{nameOf(entry)}</TableCell>
+                        <TableCell>
+                          <Chip
+                            size="small"
+                            color={entry.status === 'CONFIRMED' ? 'success' : 'default'}
+                            label={enrollmentStatusLabel(entry.status)}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+
+          <Typography variant="h6" component="h2" sx={{ mt: 4, mb: 1 }}>
+            대기 ({waiting.length})
+          </Typography>
+          <TableContainer>
+            <Table size="small" aria-label="대기 명단">
+              <TableHead>
+                <TableRow>
+                  <TableCell width={80}>순번</TableCell>
+                  <TableCell>사번</TableCell>
+                  <TableCell>이름</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {waiting.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={3} align="center">
+                      대기자가 없습니다.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  waiting.map((entry) => (
+                    <TableRow key={entry.enrollmentId}>
+                      <TableCell>{entry.waitingNumber}</TableCell>
+                      <TableCell>{entry.employeeNo ?? '-'}</TableCell>
+                      <TableCell>{nameOf(entry)}</TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </>
+      ) : null}
+    </Container>
+  );
+}
+
+function Header({ data }: { data: RosterResponse }) {
+  return (
+    <Box>
+      <Typography variant="h5" component="h1" gutterBottom>
+        {data.courseTitle}
+      </Typography>
+      <Stack direction="row" spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+        <Typography variant="body2">시작일 {data.startDate}</Typography>
+        <Typography variant="body2">장소 {data.place}</Typography>
+        <Typography variant="body2">
+          정원 {data.capacity}명 / 확정 {data.confirmedCount}명
+        </Typography>
+        <Chip
+          size="small"
+          label={sessionStatusLabel(data.status)}
+          color={data.status === 'OPEN' ? 'success' : 'default'}
+        />
+      </Stack>
+    </Box>
+  );
+}

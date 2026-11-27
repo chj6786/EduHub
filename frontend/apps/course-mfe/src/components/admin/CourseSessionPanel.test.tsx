@@ -1,6 +1,7 @@
 import type { CourseDetailResponse } from '@eduhub/api-client';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAdminCourseDetail } from '../../hooks/useAdminCourseDetail';
 import { type CourseAdminActions, useCourseAdminActions } from '../../hooks/useCourseAdminActions';
@@ -44,13 +45,31 @@ function renderPanel(course: CourseDetailResponse = openCourse) {
   detailMock.mockReturnValue({ data: course, loading: false, error: null, reload });
   const onCourseChanged = vi.fn();
   const onNotify = vi.fn();
-  render(<CourseSessionPanel courseId={course.id!} onCourseChanged={onCourseChanged} onNotify={onNotify} />);
+  render(
+    <MemoryRouter>
+      <CourseSessionPanel courseId={course.id!} onCourseChanged={onCourseChanged} onNotify={onNotify} />
+    </MemoryRouter>,
+  );
   return { reload, onCourseChanged, onNotify };
 }
 
 describe('CourseSessionPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('회차마다 명단 링크가 있고 종료된 회차도 열 수 있다', () => {
+    mockActions();
+    renderPanel();
+
+    expect(screen.getByRole('link', { name: '2099-12-01 회차 명단' })).toHaveAttribute(
+      'href',
+      '/admin/sessions/10/roster',
+    );
+    expect(screen.getByRole('link', { name: '2099-12-08 회차 명단' })).toHaveAttribute(
+      'href',
+      '/admin/sessions/11/roster',
+    );
   });
 
   it('과정 정보와 회차 목록을 보여 주고, 종료된 회차는 버튼을 막는다', () => {
@@ -127,7 +146,11 @@ describe('CourseSessionPanel', () => {
     mockActions();
     detailMock.mockReturnValue({ data: null, loading: false, error: new Error('Network Error'), reload: vi.fn() });
 
-    render(<CourseSessionPanel courseId={1} onCourseChanged={vi.fn()} onNotify={vi.fn()} />);
+    render(
+      <MemoryRouter>
+        <CourseSessionPanel courseId={1} onCourseChanged={vi.fn()} onNotify={vi.fn()} />
+      </MemoryRouter>,
+    );
 
     expect(screen.getByRole('alert')).toHaveTextContent('과정 상세를 불러오지 못했습니다. (Network Error)');
   });

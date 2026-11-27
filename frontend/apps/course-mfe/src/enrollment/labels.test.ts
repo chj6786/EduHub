@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { enrollmentErrorMessage, enrollmentStatusLabel, sessionStatusLabel } from './labels';
+import { completionFailureLabel, enrollmentErrorMessage, enrollmentStatusLabel, sessionStatusLabel } from './labels';
 
 describe('enrollmentErrorMessage', () => {
   it('기본은 서버 message를 그대로 돌려준다', () => {
@@ -15,6 +15,16 @@ describe('enrollmentErrorMessage', () => {
 
   it('UNAUTHORIZED는 보여 주지 않는다(null)', () => {
     expect(enrollmentErrorMessage({ code: 'UNAUTHORIZED', message: '인증이 필요합니다.' })).toBeNull();
+  });
+});
+
+describe('completionFailureLabel', () => {
+  it('실패 사유를 한국어로 바꾸고 모르는 값은 원문, 없으면 "사유 없음"을 돌려준다', () => {
+    expect(completionFailureLabel('NOT_ENROLLED')).toBe('유효한 신청 없음');
+    expect(completionFailureLabel('WAITING')).toBe('대기 중');
+    expect(completionFailureLabel('ALREADY_COMPLETED')).toBe('이미 수료');
+    expect(completionFailureLabel('NEW_REASON')).toBe('NEW_REASON');
+    expect(completionFailureLabel(undefined)).toBe('사유 없음');
   });
 });
 

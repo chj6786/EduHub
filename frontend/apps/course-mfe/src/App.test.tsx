@@ -17,6 +17,7 @@ vi.mock('./enrollment/hooks/useEnroll', () => ({ useEnroll: vi.fn() }));
 vi.mock('./enrollment/hooks/useMyEnrollments', () => ({ useMyEnrollments: vi.fn() }));
 vi.mock('./hooks/useCourseDetail', () => ({ useCourseDetail: vi.fn() }));
 // 관리자 화면 안의 데이터 조회는 이 테스트의 관심사가 아니다.
+vi.mock('./enrollment/RosterPage', () => ({ default: () => <div>명단 화면</div> }));
 vi.mock('./pages/admin/AdminCoursePage', () => ({ default: () => <div>관리자 화면</div> }));
 
 function LocationProbe() {
@@ -107,6 +108,7 @@ describe('App', () => {
     loginAs('EMPLOYEE', '홍길동');
     setup('/admin');
     expect(await screen.findByText('관리자만 사용할 수 있는 화면입니다.')).toBeInTheDocument();
+    expect(screen.getByText('홍길동')).toBeInTheDocument(); // 로그아웃되지 않았다
     expect(screen.queryByText('관리자 화면')).not.toBeInTheDocument();
   });
 
@@ -152,6 +154,26 @@ describe('App', () => {
     loginAs('ADMIN', '관리자');
     setup('/admin');
     expect(await screen.findByText('관리자 화면')).toBeInTheDocument();
+  });
+
+  it('/admin/sessions/:id/roster: 관리자는 명단 화면을 본다', async () => {
+    loginAs('ADMIN', '관리자');
+    setup('/admin/sessions/10/roster');
+    expect(await screen.findByText('명단 화면')).toBeInTheDocument();
+  });
+
+  it('/admin/sessions/:id/roster: 사원은 관리자 안내를 본다', async () => {
+    loginAs('EMPLOYEE', '홍길동');
+    setup('/admin/sessions/10/roster');
+    expect(await screen.findByText('관리자만 사용할 수 있는 화면입니다.')).toBeInTheDocument();
+    expect(screen.getByText('홍길동')).toBeInTheDocument(); // 로그아웃되지 않았다
+    expect(screen.queryByText('명단 화면')).not.toBeInTheDocument();
+  });
+
+  it('/admin/sessions/:id/roster: 비로그인은 /login으로 간다', () => {
+    setup('/admin/sessions/10/roster');
+    expect(screen.getByTestId('loc')).toHaveTextContent('/login');
+    expect(screen.queryByText('명단 화면')).not.toBeInTheDocument();
   });
 
   it('/admin에서 로그아웃하면 /courses에 남는다', async () => {

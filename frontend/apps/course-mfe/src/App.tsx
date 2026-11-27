@@ -6,6 +6,7 @@ import { LoginPage } from './auth/LoginPage';
 import { RequireAuth } from './auth/RequireAuth';
 import { EnrollButton, EnrollmentStatusProvider } from './enrollment/EnrollButton';
 import MyEnrollmentsPage from './enrollment/MyEnrollmentsPage';
+import RosterPage from './enrollment/RosterPage';
 import CourseDetailPage from './pages/CourseDetailPage';
 import CourseListPage from './pages/CourseListPage';
 import AdminCoursePage from './pages/admin/AdminCoursePage';
@@ -139,6 +140,15 @@ export default function App() {
           element={
             <RequireAuth admin>
               <AdminCoursePage />
+            </RequireAuth>
+          }
+        />
+        {/* D-34: 회차 명단·수료 처리도 ADMIN만. 실제 차단은 서버의 401·403 */}
+        <Route
+          path="/admin/sessions/:sessionId/roster"
+          element={
+            <RequireAuth admin>
+              <RosterPage />
             </RequireAuth>
           }
         />

@@ -30,3 +30,14 @@ export function enrollmentStatusLabel(status?: string): string {
 export function sessionStatusLabel(status?: string): string {
   return (status && (SESSION_STATUS_LABELS as Record<string, string>)[status]) || status || '';
 }
+
+/** 수료 처리 실패 사유 라벨 (FR-08). 모르는 값은 원문을 그대로 쓴다. */
+export const COMPLETION_FAILURE_LABELS: Record<string, string> = {
+  NOT_ENROLLED: '유효한 신청 없음',
+  WAITING: '대기 중',
+  ALREADY_COMPLETED: '이미 수료',
+};
+
+export function completionFailureLabel(reason?: string): string {
+  return (reason && COMPLETION_FAILURE_LABELS[reason]) || reason || '사유 없음';
+}
