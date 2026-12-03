@@ -71,15 +71,27 @@ function ConvertTo-PropValue([string]$val) {
     return $sb.ToString()
 }
 
+function Test-SameAccount([string]$a, [string]$b) {
+    # Compare by SID; fall back to case-insensitive string compare if translation fails.
+    try {
+        $sa = (New-Object System.Security.Principal.NTAccount($a)).Translate([System.Security.Principal.SecurityIdentifier])
+        $sb = (New-Object System.Security.Principal.NTAccount($b)).Translate([System.Security.Principal.SecurityIdentifier])
+        return ($sa.Value -eq $sb.Value)
+    } catch {
+        return ($a -ieq $b)
+    }
+}
+
+# Called only when the file is newly created. Existing files keep their (folder-inherited) ACL.
 function Set-ConfigAcl([string]$path) {
     # Break inheritance. SYSTEM/Administrators: Full. Current user (this script, writes the file): Modify.
     # Task account: Read (merged into Modify when it is the same account).
     $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
     $grants = @('*S-1-5-18:(F)', '*S-1-5-32-544:(F)', ('{0}:(M)' -f $me))
-    if ($ServiceAccount -and ($ServiceAccount -ne $me)) { $grants += ('{0}:(R)' -f $ServiceAccount) }
+    if ($ServiceAccount -and -not (Test-SameAccount $ServiceAccount $me)) { $grants += ('{0}:(R)' -f $ServiceAccount) }
     & icacls.exe $path /inheritance:r /grant:r $grants | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        throw 'icacls failed on application.properties. If the file is owned by another account, run register-backend-task.ps1 in an admin PowerShell to reset the config folder permissions.'
+        throw 'icacls failed on application.properties. Run register-backend-task.ps1 in an admin PowerShell to reset the config folder permissions.'
     }
 }
 
@@ -99,11 +111,17 @@ function Write-Config {
         $lines += ('{0}={1}' -f $n, (ConvertTo-PropValue ([Environment]::GetEnvironmentVariable($n))))
     }
     $path = Join-Path $configDir 'application.properties'
-    # Create an empty file and restrict ACL BEFORE writing secrets.
-    if (-not (Test-Path $path)) { New-Item -ItemType File -Path $path | Out-Null }
-    Set-ConfigAcl $path
+    # New file: create empty and restrict ACL BEFORE writing secrets. Existing file: keep its ACL.
+    if (-not (Test-Path $path)) {
+        New-Item -ItemType File -Path $path | Out-Null
+        Set-ConfigAcl $path
+    }
     $text = ($lines -join "`r`n") + "`r`n"
-    [System.IO.File]::WriteAllText($path, $text, (New-Object System.Text.UTF8Encoding($false)))
+    try {
+        [System.IO.File]::WriteAllText($path, $text, (New-Object System.Text.UTF8Encoding($false)))
+    } catch {
+        throw 'Cannot write application.properties. In an admin PowerShell, set the owner to the runner account (icacls <file> /setowner <runner>) or delete the file, then redeploy.'
+    }
     Write-Output 'config: wrote 4 keys to application.properties (values hidden)'
 }
 

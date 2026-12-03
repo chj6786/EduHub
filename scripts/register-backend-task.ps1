@@ -23,7 +23,15 @@ foreach ($d in @($Root, (Join-Path $Root 'config'), (Join-Path $Root 'logs'), (J
 # SYSTEM/Administrators Full, runner account Modify, task account (-User) Read. Inherited by files.
 $configDir = Join-Path $Root 'config'
 $grants = @('*S-1-5-18:(OI)(CI)(F)', '*S-1-5-32-544:(OI)(CI)(F)', ('{0}:(OI)(CI)(M)' -f $RunnerAccount))
-if ($User -ne $RunnerAccount) { $grants += ('{0}:(OI)(CI)(R)' -f $User) }
+$sameAccount = $false
+try {
+    $sidU = (New-Object System.Security.Principal.NTAccount($User)).Translate([System.Security.Principal.SecurityIdentifier])
+    $sidR = (New-Object System.Security.Principal.NTAccount($RunnerAccount)).Translate([System.Security.Principal.SecurityIdentifier])
+    $sameAccount = ($sidU.Value -eq $sidR.Value)
+} catch {
+    $sameAccount = ($User -ieq $RunnerAccount)
+}
+if (-not $sameAccount) { $grants += ('{0}:(OI)(CI)(R)' -f $User) }
 & icacls.exe $configDir /inheritance:r /grant:r $grants | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'icacls failed on the config folder.' }
 # Files already in the folder: reset to inherit from the folder.

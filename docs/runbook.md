@@ -46,12 +46,12 @@ Claude 없이 팀원이 그대로 따라 할 수 있게 쓴 문서다. 비밀 �
   ```
   스테이징 PC의 `deploy-history.log` 마지막 줄이 `ok`이고 `current.txt`가 방금 버전이다.
 - 스크립트 실행 위치: 스테이징 PC의 저장소 clone 폴더(또는 runner 작업 폴더 `_work\EduHub\EduHub`)에서 실행한다. 아래와 3절의 `.\scripts\...` 경로는 그 폴더 기준이다.
-- 수동 배포(runner를 못 쓸 때, 스테이징 PC의 PowerShell에서. jar는 Actions의 `backend-jar` artifact에서 내려받는다):
+- 수동 배포(runner를 못 쓸 때, 스테이징 PC에서 관리자 셸이 아니라 runner와 같은 일반 계정의 PowerShell로 실행한다. jar는 Actions의 `backend-jar` artifact에서 내려받는다):
   ```
   $env:DB_URL = '...'; ...   # 값은 시크릿 소유자에게 받는다. 이력(history)에 남기지 않도록 주의
   .\scripts\deploy-backend.ps1 -Root <BACKEND_ROOT> -Jar C:\경로\eduhub-<SHA12>.jar
   ```
-  시크릿 환경 변수 4개를 모두 주면 `config\application.properties`를 새로 쓰고, 하나도 안 주면 기존 파일을 그대로 쓴다. 일부만 주면 스크립트가 빠진 변수 이름을 알려 주고 중단한다. 비ASCII 문자는 `.properties` 규칙에 맞게 `\uXXXX`로 자동 변환된다. 파일 접근은 SYSTEM, Administrators, `-ServiceAccount`(예약 작업 실행 계정)로 제한된다(생략하면 현재 사용자).
+  시크릿 환경 변수 4개를 모두 주면 `config\application.properties`를 새로 쓰고, 하나도 안 주면 기존 파일을 그대로 쓴다. 일부만 주면 스크립트가 빠진 변수 이름을 알려 주고 중단한다. 비ASCII 문자는 `.properties` 규칙에 맞게 `\uXXXX`로 자동 변환된다. 파일 접근 허용 대상은 SYSTEM(전체), Administrators(전체), runner 계정(수정), 예약 작업 계정(읽기, `-ServiceAccount`)뿐이다. ACL은 파일을 처음 만들 때만 설정하고, 이미 있는 파일은 그대로 덮어쓴다.
 - 실패 시: 스크립트가 헬스 실패를 감지하면 이전 버전으로 자동 복구하고 exit 1로 끝난다. `broken.txt`에 실패한 버전이 남는다. 로그는 `<BACKEND_ROOT>\logs\eduhub.log`를 본다. 원인을 모르겠으면 3절로 가서 상태를 확정하고 6절로 에스컬레이션한다.
 
 ## 3. 롤백
@@ -145,7 +145,7 @@ Claude 없이 팀원이 그대로 따라 할 수 있게 쓴 문서다. 비밀 �
   - [ ] 저장소 쓰기 권한자를 최소로 둔다.
   - [ ] runner 계정 권한: `<BACKEND_ROOT>` 읽기/쓰기, `EduHubBackend` 작업 시작/중지만. 관리자, 도메인 관리자, 다른 폴더 권한은 주지 않는다.
 - [ ] runner 계정이 `EduHubBackend` 작업을 Start/Stop할 권한이 있는지 확인한다(예: 그 계정으로 `Start-ScheduledTask -TaskName EduHubBackend`와 `Stop-ScheduledTask`가 되는지).
-- [ ] `<BACKEND_ROOT>\config\application.properties`는 첫 배포 후 권한을 확인한다(`icacls <경로>`): 상속 없음, 허용 대상은 SYSTEM(전체), Administrators(전체), runner 계정(수정), 예약 작업 계정(읽기)뿐이어야 한다. config 폴더는 register-backend-task.ps1이, 파일은 배포 스크립트가 설정하지만 직접 확인한다. 파일 소유자가 다른 계정이라 배포 스크립트의 icacls가 실패하면 관리자 PowerShell에서 register-backend-task.ps1을 다시 실행해 config 폴더 권한을 재설정한다.
+- [ ] `<BACKEND_ROOT>\config\application.properties`는 첫 배포 후 권한을 확인한다(`icacls <경로>`): 상속 없음, 허용 대상은 SYSTEM(전체), Administrators(전체), runner 계정(수정), 예약 작업 계정(읽기)뿐이어야 한다. config 폴더는 register-backend-task.ps1이, 파일은 배포 스크립트가 설정하지만 직접 확인한다. 배포 스크립트가 기존 설정 파일에 쓰지 못하면(소유자가 runner가 아닌 경우), 관리자 PowerShell에서 파일 소유자를 runner 계정으로 바꾸거나(`icacls <file> /setowner <runner>`) 파일을 지우고 재배포한다. 폴더 권한 자체가 틀렸다면 register-backend-task.ps1을 다시 실행한다.
 - [ ] 스테이징 PC에 Java 8 JRE 설치 확인(`java -version`).
 - [ ] 스테이징 PC, 관리자 PowerShell: `Set-ExecutionPolicy RemoteSigned -Scope LocalMachine`
 - [ ] 스테이징 PC, 관리자 PowerShell: `.\scripts\register-backend-task.ps1 -Root <BACKEND_ROOT> -User <예약 작업 실행 계정> -RunnerAccount <runner 서비스 계정> -JavaExe <java.exe 경로>`. 이후 `Get-ScheduledTask -TaskName EduHubBackend`로 확인.
