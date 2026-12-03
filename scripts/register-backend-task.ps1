@@ -1,11 +1,13 @@
 # Register the EduHubBackend scheduled task (OPS-07). Run in an ADMIN PowerShell, once.
 # Windows PowerShell 5.1 compatible. Messages are ASCII on purpose.
 #
-#   .\register-backend-task.ps1 -Root D:\eduhub -User DOMAIN\svc-eduhub -JavaExe "C:\Program Files\Java\jre8\bin\java.exe"
+#   .\register-backend-task.ps1 -Root D:\eduhub -User DOMAIN\svc-eduhub -RunnerAccount DOMAIN\svc-runner -JavaExe "C:\Program Files\Java\jre8\bin\java.exe"
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$Root,
     [Parameter(Mandatory = $true)][string]$User,
+    # Account of the GitHub runner service (runs deploy-backend.ps1, writes config).
+    [Parameter(Mandatory = $true)][string]$RunnerAccount,
     [string]$JavaExe = 'java',
     [string]$SpringProfile = 'staging',
     [string]$TaskName = 'EduHubBackend'
@@ -15,6 +17,19 @@ $ErrorActionPreference = 'Stop'
 
 foreach ($d in @($Root, (Join-Path $Root 'config'), (Join-Path $Root 'logs'), (Join-Path $Root 'releases'))) {
     if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d | Out-Null }
+}
+
+# Pre-set the config folder ACL (admin, once): break inheritance;
+# SYSTEM/Administrators Full, runner account Modify, task account (-User) Read. Inherited by files.
+$configDir = Join-Path $Root 'config'
+$grants = @('*S-1-5-18:(OI)(CI)(F)', '*S-1-5-32-544:(OI)(CI)(F)', ('{0}:(OI)(CI)(M)' -f $RunnerAccount))
+if ($User -ne $RunnerAccount) { $grants += ('{0}:(OI)(CI)(R)' -f $User) }
+& icacls.exe $configDir /inheritance:r /grant:r $grants | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'icacls failed on the config folder.' }
+# Files already in the folder: reset to inherit from the folder.
+foreach ($f in @(Get-ChildItem -Path $configDir -File)) {
+    & icacls.exe $f.FullName /reset | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'icacls reset failed on a config file.' }
 }
 
 $jar = Join-Path $Root 'current.jar'

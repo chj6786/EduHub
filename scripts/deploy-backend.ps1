@@ -72,11 +72,15 @@ function ConvertTo-PropValue([string]$val) {
 }
 
 function Set-ConfigAcl([string]$path) {
-    # Break inheritance; allow only SYSTEM, Administrators and the task account.
-    $reader = $ServiceAccount
-    if (-not $reader) { $reader = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name }
-    & icacls.exe $path /inheritance:r /grant:r '*S-1-5-18:(F)' '*S-1-5-32-544:(F)' ('{0}:(R)' -f $reader) | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'icacls failed on application.properties' }
+    # Break inheritance. SYSTEM/Administrators: Full. Current user (this script, writes the file): Modify.
+    # Task account: Read (merged into Modify when it is the same account).
+    $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $grants = @('*S-1-5-18:(F)', '*S-1-5-32-544:(F)', ('{0}:(M)' -f $me))
+    if ($ServiceAccount -and ($ServiceAccount -ne $me)) { $grants += ('{0}:(R)' -f $ServiceAccount) }
+    & icacls.exe $path /inheritance:r /grant:r $grants | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw 'icacls failed on application.properties. If the file is owned by another account, run register-backend-task.ps1 in an admin PowerShell to reset the config folder permissions.'
+    }
 }
 
 function Write-Config {

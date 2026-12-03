@@ -145,10 +145,10 @@ Claude 없이 팀원이 그대로 따라 할 수 있게 쓴 문서다. 비밀 �
   - [ ] 저장소 쓰기 권한자를 최소로 둔다.
   - [ ] runner 계정 권한: `<BACKEND_ROOT>` 읽기/쓰기, `EduHubBackend` 작업 시작/중지만. 관리자, 도메인 관리자, 다른 폴더 권한은 주지 않는다.
 - [ ] runner 계정이 `EduHubBackend` 작업을 Start/Stop할 권한이 있는지 확인한다(예: 그 계정으로 `Start-ScheduledTask -TaskName EduHubBackend`와 `Stop-ScheduledTask`가 되는지).
-- [ ] `<BACKEND_ROOT>\config\application.properties`는 첫 배포 후 권한을 확인한다(`icacls <경로>`): 상속 없음, SYSTEM, Administrators, 예약 작업 실행 계정(`-ServiceAccount`)만 있어야 한다. 배포 스크립트가 자동으로 설정하지만 직접 확인한다.
+- [ ] `<BACKEND_ROOT>\config\application.properties`는 첫 배포 후 권한을 확인한다(`icacls <경로>`): 상속 없음, 허용 대상은 SYSTEM(전체), Administrators(전체), runner 계정(수정), 예약 작업 계정(읽기)뿐이어야 한다. config 폴더는 register-backend-task.ps1이, 파일은 배포 스크립트가 설정하지만 직접 확인한다. 파일 소유자가 다른 계정이라 배포 스크립트의 icacls가 실패하면 관리자 PowerShell에서 register-backend-task.ps1을 다시 실행해 config 폴더 권한을 재설정한다.
 - [ ] 스테이징 PC에 Java 8 JRE 설치 확인(`java -version`).
 - [ ] 스테이징 PC, 관리자 PowerShell: `Set-ExecutionPolicy RemoteSigned -Scope LocalMachine`
-- [ ] 스테이징 PC, 관리자 PowerShell: `.\scripts\register-backend-task.ps1 -Root <BACKEND_ROOT> -User <실행 계정> -JavaExe <java.exe 경로>`. 이후 `Get-ScheduledTask -TaskName EduHubBackend`로 확인.
+- [ ] 스테이징 PC, 관리자 PowerShell: `.\scripts\register-backend-task.ps1 -Root <BACKEND_ROOT> -User <예약 작업 실행 계정> -RunnerAccount <runner 서비스 계정> -JavaExe <java.exe 경로>`. 이후 `Get-ScheduledTask -TaskName EduHubBackend`로 확인.
 - [ ] `<BACKEND_ROOT>` 폴더에 runner 계정과 작업 실행 계정의 읽기/쓰기 권한을 준다.
 - [ ] Actions에서 `runner-check`를 실행해 Java 버전과 계정(관리자가 아닌지)을 확인한다.
 - [ ] 첫 배포를 2절대로 실행하고 스모크를 확인한다.
