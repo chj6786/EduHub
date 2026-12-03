@@ -134,8 +134,9 @@ jobs:
           $ErrorActionPreference = 'Stop'
           if (-not $env:WEB_ROOT) { throw 'FRONTEND_WEB_ROOT variable is empty' }
           if (-not $env:APPS) { throw 'APPS is empty' }
-          $apps = @($env:APPS | ConvertFrom-Json)
-          if ($apps.Count -eq 0) { throw 'no apps to deploy' }
+          # PS 5.1은 파이프라인으로 넘기면 배열을 한 덩어리로 내보내므로 -InputObject로 받는다.
+          $apps = ConvertFrom-Json -InputObject $env:APPS
+          if (@($apps).Count -eq 0) { throw 'no apps to deploy' }
           # apps 순서(remote 먼저, shell 마지막)를 그대로 따른다.
           foreach ($app in $apps) {
             if ($env:ROLLBACK -eq 'true') {
