@@ -1,18 +1,22 @@
 # Register the EduHubBackend scheduled task (OPS-07). Run in an ADMIN PowerShell, once (re-run is safe).
 # Windows PowerShell 5.1 compatible. Messages are ASCII on purpose.
 #
-# Defaults: the task runs as NT AUTHORITY\LOCAL SERVICE (no password prompt). The GitHub runner service
-# runs as NT AUTHORITY\NETWORK SERVICE and gets Modify on -Root plus view/start/stop on the task.
+# Defaults: the GitHub runner service account is NT AUTHORITY\NETWORK SERVICE, and the task runs as the SAME
+# account as the runner (-User defaults to -RunnerAccount). Different accounts break the Stop-Process fallback
+# of deploy-backend.ps1 (the runner cannot end another account's java), so a warning is printed.
 #   .\register-backend-task.ps1 -Root C:\eduhub-staging\backend -JavaExe 'C:\Program Files\Java\jdk1.8.0_202\bin\java.exe'
-# Other task account (asks for its password):
-#   .\register-backend-task.ps1 -Root D:\eduhub -User DOMAIN\svc-eduhub -RunnerAccount DOMAIN\svc-runner -JavaExe ...
-# -Root must be outside the runner folder (-RunnerDir) and outside this repository folder.
+# A non-service account (asks for the password; the script never stores or prints it):
+#   .\register-backend-task.ps1 -Root C:\eduhub-staging\backend -User '<PCNAME>\<account>' -JavaExe ...
+# The runner gets Modify on -Root and view/start/stop on the task.
+# -Root must not contain or be inside the runner folder (-RunnerDir), the repository folder, a drive root
+# or a system folder. Links (junctions/symlinks) are not resolved: do not point -Root through one.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$Root,
-    # Task run account. Service accounts (LOCAL SERVICE, NETWORK SERVICE, SYSTEM) need no password.
-    # SYSTEM is not recommended (too powerful); use LOCAL SERVICE.
-    [string]$User = 'NT AUTHORITY\LOCAL SERVICE',
+    # Task run account. Default: same as -RunnerAccount. Service accounts (LOCAL SERVICE, NETWORK SERVICE,
+    # SYSTEM) need no password; other accounts are asked for a password.
+    # SYSTEM is not recommended (too powerful).
+    [string]$User = '',
     # Account of the GitHub runner service (runs deploy-backend.ps1, writes config). Empty = skip runner grants.
     [string]$RunnerAccount = 'NT AUTHORITY\NETWORK SERVICE',
     [string]$RunnerDir = 'C:\actions-runner',
@@ -39,7 +43,9 @@ function Get-AccountSid([string]$name) {
 }
 
 function Get-NormalPath([string]$path) {
-    return ([System.IO.Path]::GetFullPath($path)).TrimEnd('\').ToLowerInvariant()
+    # Resolved against the current PowerShell location (not the process directory).
+    $full = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($path)
+    return ([System.IO.Path]::GetFullPath($full)).TrimEnd('\').ToLowerInvariant()
 }
 
 function Test-PathInside([string]$child, [string]$parent) {
@@ -48,9 +54,27 @@ function Test-PathInside([string]$child, [string]$parent) {
     return ($c -eq $p -or $c.StartsWith($p + '\'))
 }
 
+function Test-UnsafeRoot([string]$path) {
+    # Drive root, or a system folder itself, or an ancestor of one (e.g. C:\, C:\Users, C:\Windows, C:\Program Files*).
+    $c = Get-NormalPath $path
+    if ($c -match '^[a-z]:$') { return $true }
+    if ($c -notmatch '^([a-z]:)(\\.*)?$') { return $true }   # UNC or odd paths: refuse
+    $drive = $Matches[1]
+    # Folders that are refused themselves (a user folder under C:\Users is fine) ...
+    foreach ($d in @('users', 'programdata')) {
+        if ($c -eq ($drive + '\' + $d)) { return $true }
+    }
+    # ... and folders that are refused with everything below them.
+    foreach ($d in @('windows', 'program files', 'program files (x86)')) {
+        $s = $drive + '\' + $d
+        if ($c -eq $s -or $c.StartsWith($s + '\')) { return $true }
+    }
+    return $false
+}
+
 function Get-TaskAceText([string]$sidValue) {
-    # View + start/stop (generic read/execute). No change rights (GW is not granted).
-    return ('(A;;GRGX;;;{0})' -f $sidValue)
+    # View + start/stop (file read/execute rights). No change rights.
+    return ('(A;;FRFX;;;{0})' -f $sidValue)
 }
 
 function Add-TaskReadExecuteAce([string]$taskName, [string]$sidValue) {
@@ -65,22 +89,44 @@ function Add-TaskReadExecuteAce([string]$taskName, [string]$sidValue) {
     return $true
 }
 
-# Refuse a -Root that would mix jars with the runner or the repository.
-if (Test-PathInside $Root $RunnerDir) { throw "-Root must not be inside the runner folder ($RunnerDir)." }
-if (Test-PathInside $Root (Join-Path $PSScriptRoot '..')) { throw '-Root must not be inside the repository folder.' }
+function Test-AdminMember([string]$sidValue) {
+    # True when the SID is a direct member of the local Administrators group (nested groups are not expanded).
+    try {
+        foreach ($m in @(Get-LocalGroupMember -SID 'S-1-5-32-544')) {
+            if ($m.SID.Value -eq $sidValue) { return $true }
+        }
+    } catch { }
+    return $false
+}
 
+# Refuse a -Root that would mix jars with the runner or the repository (both directions), or is too broad.
+$repoDir = Join-Path $PSScriptRoot '..'
+if ((Test-PathInside $Root $RunnerDir) -or (Test-PathInside $RunnerDir $Root)) { throw "-Root must not contain or be inside the runner folder ($RunnerDir)." }
+if ((Test-PathInside $Root $repoDir) -or (Test-PathInside $repoDir $Root)) { throw '-Root must not contain or be inside the repository folder.' }
+if (Test-UnsafeRoot $Root) { throw '-Root is a drive root or a system folder. Use a dedicated folder such as C:\eduhub-staging\backend.' }
+
+# Default: the task runs as the same account as the runner.
+if (-not $User) {
+    if ($RunnerAccount) { $User = $RunnerAccount } else { $User = 'NT AUTHORITY\LOCAL SERVICE' }
+}
 $svcName = Get-ServiceAccountName $User
 $sidUser = Get-AccountSid $User
 $sidRunner = $null
 if ($RunnerAccount) { $sidRunner = Get-AccountSid $RunnerAccount }
+$sameAccount = ($sidRunner -and $sidUser.Value -eq $sidRunner.Value)
+if ($sidRunner -and -not $sameAccount) {
+    Write-Warning 'The task account differs from the runner account. deploy-backend.ps1 cannot end a java process of another account (Stop-Process fallback), so deploys may stop after 60 seconds. Use the same account for both unless you have a reason.'
+}
 
 foreach ($d in @($Root, (Join-Path $Root 'config'), (Join-Path $Root 'logs'), (Join-Path $Root 'releases'))) {
     if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d | Out-Null }
 }
 
 # Root: task account Read+Execute (jar), runner account Modify (deploy writes releases, jar, history). Inherited.
-$rootGrants = @(('*{0}:(OI)(CI)RX' -f $sidUser.Value))
+$rootGrants = @()
+if (-not $sameAccount) { $rootGrants += ('*{0}:(OI)(CI)RX' -f $sidUser.Value) }
 if ($sidRunner) { $rootGrants += ('*{0}:(OI)(CI)M' -f $sidRunner.Value) }
+if ($rootGrants.Count -eq 0) { $rootGrants = @(('*{0}:(OI)(CI)RX' -f $sidUser.Value)) }
 & icacls.exe $Root /grant $rootGrants | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'icacls failed on the root folder.' }
 # The task writes logs\eduhub.log (cmd redirect), so the task account also needs Modify on logs.
@@ -92,7 +138,8 @@ if ($LASTEXITCODE -ne 0) { throw 'icacls failed on the logs folder.' }
 $configDir = Join-Path $Root 'config'
 $grants = @('*S-1-5-18:(OI)(CI)(F)', '*S-1-5-32-544:(OI)(CI)(F)')
 if ($sidRunner) { $grants += ('*{0}:(OI)(CI)(M)' -f $sidRunner.Value) }
-if (-not ($sidRunner -and $sidUser.Value -eq $sidRunner.Value)) { $grants += ('*{0}:(OI)(CI)(R)' -f $sidUser.Value) }
+# Task account Read, unless it is the runner (already Modify) or SYSTEM (already Full).
+if (-not $sameAccount -and $sidUser.Value -ne 'S-1-5-18') { $grants += ('*{0}:(OI)(CI)(R)' -f $sidUser.Value) }
 & icacls.exe $configDir /inheritance:r /grant:r $grants | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'icacls failed on the config folder.' }
 # Files already in the folder: reset to inherit from the folder.
@@ -129,13 +176,18 @@ if ($svcName) {
 
 # Grant on every run, so a re-registration keeps the runner's access.
 if ($sidRunner) {
-    if (Add-TaskReadExecuteAce $TaskName $sidRunner.Value) { Write-Output "Granted view/start/stop on '$TaskName' to the runner account." }
-    else { Write-Output "Runner account already has access to '$TaskName'." }
+    # Even when the runner is the task account: the task is registered by an admin, so the runner needs the ACE.
+    if (Test-AdminMember $sidRunner.Value) {
+        Write-Output 'Runner account is an Administrators member: no extra task permission needed.'
+    } elseif (Add-TaskReadExecuteAce $TaskName $sidRunner.Value) {
+        Write-Output "Granted view/start/stop on '$TaskName' to the runner account."
+    } else {
+        Write-Output "Runner account already has access to '$TaskName'."
+    }
 }
 
 Write-Output "Registered task '$TaskName' (account: $User)."
 Write-Output "Verify with:  Get-ScheduledTask -TaskName $TaskName"
-Write-Output "Runner access: Actions 'runner-check' only prints Java version and the runner account name."
-Write-Output "  To test start/stop, run Start-ScheduledTask / Stop-ScheduledTask -TaskName $TaskName as the runner account (e.g. psexec -u), or do a real deploy."
+Write-Output "Runner access: run the Actions workflow 'runner-check' with task_control checked (runner account lists, starts and stops the task)."
 Write-Output "Set the Environment variable SERVICE_ACCOUNT to the task account: $User"
 Write-Output "Note: current.jar must exist before the first start (run deploy-backend.ps1)."

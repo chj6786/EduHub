@@ -261,23 +261,31 @@ Claude 없이 팀원이 그대로 따라 할 수 있게 쓴 문서다. 비밀 �
   - [ ] 변수 4개: `BACKEND_ROOT`, `APP_URL`, `SERVICE_ACCOUNT`, `FRONTEND_WEB_ROOT`
     - `FRONTEND_WEB_ROOT`: 화면 폴더의 부모(예: `C:\eduhub-staging\web`). 비어 있으면 프론트 배포가 `FRONTEND_WEB_ROOT variable is empty`로 멈춘다.
     - `APP_URL`: nginx 주소(끝에 `/` 없이. 예: `http://localhost`, 80 포트를 못 쓰면 `http://localhost:8088`). 프론트 스모크가 이 주소로 가고, 백엔드 배포 스모크(`/api/health`)도 nginx를 거쳐 백엔드에 닿는다.
-    - `SERVICE_ACCOUNT`: 예약 작업 EduHubBackend를 실행하는 계정(기본 `NT AUTHORITY\LOCAL SERVICE`). config 읽기 권한 부여 대상. 비어 있으면 runner 계정만 읽을 수 있어, 두 계정이 다르면 앱이 설정을 못 읽는다(배포 로그에 경고가 나온다).
+    - `SERVICE_ACCOUNT`: 예약 작업 EduHubBackend를 실행하는 계정(스크립트 기본은 runner 계정과 같은 계정). config 읽기 권한 부여 대상. 비어 있으면 runner 계정만 읽을 수 있어, 두 계정이 다르면 앱이 설정을 못 읽는다(배포 로그에 경고가 나온다).
   - [ ] 배포 브랜치는 `main`으로 제한
-- [ ] 스테이징 PC에 self-hosted runner 설치: label `eduhub-staging`(윈도우 기본 라벨과 함께), 서비스로 실행, 관리자 계정은 쓰지 않는다.
+- [ ] 스테이징 PC에 self-hosted runner 설치: label `eduhub-staging`(윈도우 기본 라벨과 함께), 서비스로 실행(`--runasservice`, 기본 계정 `NT AUTHORITY\NETWORK SERVICE`), 관리자 계정은 쓰지 않는다.
 - [ ] self-hosted runner 노출 범위(필수):
   - [ ] 저장소는 private이어야 한다.
   - [ ] runner는 이 저장소 전용으로만 쓴다(다른 저장소·조직과 공유하지 않는다).
   - [ ] 외부 협력자와 fork의 워크플로는 승인 후에만 실행한다(Settings -> Actions의 승인 정책).
   - [ ] 저장소 쓰기 권한자를 최소로 둔다.
   - [ ] runner 계정 권한: `<BACKEND_ROOT>` 읽기/쓰기, `EduHubBackend` 작업 시작/중지만. 관리자, 도메인 관리자, 다른 폴더 권한은 주지 않는다.
-- [ ] runner 계정이 `EduHubBackend` 작업을 Start/Stop할 권한이 있는지 확인한다(register-backend-task.ps1이 부여한다. 그 계정으로 `Start-ScheduledTask -TaskName EduHubBackend`와 `Stop-ScheduledTask`가 되는지 확인한다. `runner-check`는 Java 버전과 계정 이름만 보여 주므로 이 확인은 못 한다).
+- [ ] runner 계정이 `EduHubBackend` 작업을 Start/Stop할 권한이 있는지 확인한다(register-backend-task.ps1이 부여한다. 그 계정으로 `Start-ScheduledTask -TaskName EduHubBackend`와 `Stop-ScheduledTask`가 되는지 확인한다. Actions에서 `runner-check`를 `task_control`을 체크해 실행하면 runner 계정으로 작업 조회와 시작·중지를 시험한다. 작업이 이미 Running이면 시작·중지는 건너뛴다).
 - [ ] `<BACKEND_ROOT>\config\application.properties`는 첫 배포 후 권한을 확인한다(`icacls <경로>`): 상속 없음, 허용 대상은 SYSTEM(전체), Administrators(전체), runner 계정(수정), 예약 작업 계정(읽기)뿐이어야 한다. config 폴더는 register-backend-task.ps1이, 파일은 배포 스크립트가 설정하지만 직접 확인한다. 배포 스크립트가 기존 설정 파일에 쓰지 못하면(소유자가 runner가 아닌 경우), 관리자 PowerShell에서 파일 소유자를 runner 계정으로 바꾸거나(`icacls <file> /setowner <runner>`) 파일을 지우고 재배포한다. 폴더 권한 자체가 틀렸다면 register-backend-task.ps1을 다시 실행한다.
 - [ ] 스테이징 PC에 Java 8 JRE 설치 확인(`java -version`).
 - [ ] 스테이징 PC, 관리자 PowerShell: `Set-ExecutionPolicy RemoteSigned -Scope LocalMachine`
-- [ ] 스테이징 PC, 관리자 PowerShell(위 실행 정책 설정 뒤): `.\scripts\register-backend-task.ps1 -Root C:\eduhub-staging\backend -JavaExe 'C:\Program Files\Java\jdk1.8.0_202\bin\java.exe'`. 기본값은 작업 계정 `NT AUTHORITY\LOCAL SERVICE`(비밀번호 없음), runner 계정 `NT AUTHORITY\NETWORK SERVICE`다. 다른 계정은 `-User`, `-RunnerAccount`로 지정한다(일반 계정은 비밀번호를 묻는다). `-Root`는 runner 폴더(`C:\actions-runner`, `-RunnerDir`)와 저장소 폴더 밖이어야 한다. 이후 `Get-ScheduledTask -TaskName EduHubBackend`로 확인.
-  - 스크립트가 `<BACKEND_ROOT>`에 작업 계정 읽기·실행, runner 계정 수정 권한을 주고, runner 계정에 작업 보기·시작·중지 권한을 준다. 다시 실행해도 안전하다.
-  - Environment 변수 `SERVICE_ACCOUNT`는 작업 계정과 같게 `NT AUTHORITY\LOCAL SERVICE`로 둔다.
-- [ ] Actions에서 `runner-check`를 실행해 Java 버전과 계정(관리자가 아닌지)을 확인한다.
+- [ ] 스테이징 PC, 관리자 PowerShell(일반 권장 구성): `.\scripts\register-backend-task.ps1 -Root C:\eduhub-staging\backend -JavaExe 'C:\Program Files\Java\jdk1.8.0_202\bin\java.exe'`. 기본값은 runner 계정과 작업 계정 모두 `NT AUTHORITY\NETWORK SERVICE`(관리자 아님, 비밀번호 없음)다. `-User`로 작업 계정을 따로 줄 수 있지만 runner와 계정이 다르면 스크립트가 경고한다(배포의 `Stop-Process` 폴백이 다른 계정의 java를 못 끝낸다). `-Root`는 runner 폴더(`C:\actions-runner`, `-RunnerDir`)·저장소 폴더와 서로 포함 관계가 아니어야 하고, 드라이브 루트·시스템 폴더도 거부된다(링크·정션은 풀지 않으므로 그걸 거쳐 지정하지 않는다). 이후 `Get-ScheduledTask -TaskName EduHubBackend`로 확인.
+  - 스크립트가 `<BACKEND_ROOT>`에 runner 계정 수정 권한(상속)을 주고, 다른 작업 계정이면 읽기·실행(logs는 수정, 로그 파일을 써야 한다)을 준다. runner가 Administrators 멤버가 아니면 작업 계정과 같아도 runner 계정에 작업 보기·시작·중지(`FRFX`) 권한을 준다(작업은 관리자가 등록하므로 필요하다). 다시 실행해도 안전하다.
+  - Environment 변수 `SERVICE_ACCOUNT`는 작업 계정과 같게 `NT AUTHORITY\NETWORK SERVICE`로 둔다.
+- [ ] **권장 구성: runner 서비스와 `EduHubBackend` 작업을 둘 다 `NT AUTHORITY\NETWORK SERVICE`로 돌린다**(비밀번호 없음, 관리자 아님). 순서:
+  1. 관리자 PowerShell에서 `Set-ExecutionPolicy RemoteSigned -Scope LocalMachine`
+  2. runner는 `--runasservice`로 등록한다(기본 계정이 NETWORK SERVICE. 이미 되어 있으면 생략).
+  3. 관리자 PowerShell에서 `.\scripts\register-backend-task.ps1 -Root C:\eduhub-staging\backend -JavaExe '<java.exe 경로>'`
+  4. Environment 변수 `SERVICE_ACCOUNT=NT AUTHORITY\NETWORK SERVICE`
+  5. Actions에서 `runner-check`를 `task_control`을 체크해 실행: 작업 조회와 시작·중지가 되는지 확인. 작업 ACE가 `FRFX`라 Stop까지 되는지는 이 실행으로 실측한다.
+  - 계정을 같게 두는 이유: 계정이 다르면 배포 스크립트의 `Stop-Process` 폴백이 다른 계정의 java를 끝내지 못해 배포가 60초 뒤 멈춘다. 스크립트는 계정이 다르면 경고한다.
+  - NETWORK SERVICE에 필요한 추가 권한: runner는 `<FRONTEND_WEB_ROOT>` 수정 권한이 있어야 한다(아래 항목). `java.exe`는 읽기·실행 권한이 필요하다(`Program Files`는 기본 허용). DB가 같은 PC여도 접속은 TCP라 계정과 무관하다.
+  - runner는 `<BACKEND_ROOT>`의 jar를 교체할 수 있으므로 사실상 작업 계정으로 코드를 실행할 수 있다(두 계정을 나눠도 같다). 작업 계정은 `logs`에 수정 권한이 있다.
 - [ ] 스테이징 PC에 nginx(Windows 판)를 설치한다(예: `C:\nginx`):
   - [ ] 저장소의 `deploy\nginx\eduhub.conf`를 nginx 폴더의 `conf\nginx.conf`로 복사한다(원본은 `nginx.conf.bak`으로 남긴다).
   - [ ] 파일 안의 `WEB ROOT` 표시 두 곳(`root "C:/EduHub/run/web/shell"`, `root "C:/EduHub/run/web"`)을 `FRONTEND_WEB_ROOT`로 바꾼다. 경로 구분자는 `/`로 쓴다(예: `C:/eduhub-staging/web/shell`, `C:/eduhub-staging/web`).

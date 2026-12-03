@@ -3,6 +3,11 @@ name: runner-check
 
 on:
   workflow_dispatch:
+    inputs:
+      task_control:
+        description: 'runner 계정으로 EduHubBackend 작업 조회와 시작/중지 권한 확인 (실행 중인 백엔드는 건드리지 않음)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -16,3 +21,22 @@ jobs:
         run: |
           java -version
           Write-Output "USERNAME=$env:USERNAME"
+
+      - name: 작업 조회와 시작/중지 권한 확인
+        if: ${{ inputs.task_control }}
+        shell: powershell
+        env:
+          TASK_NAME: EduHubBackend
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $task = Get-ScheduledTask -TaskName $env:TASK_NAME
+          Write-Output "task state: $($task.State)"
+          if ($task.State -eq 'Running') {
+            Write-Output 'Task is Running: skipping start/stop so the live backend is not touched.'
+          } else {
+            Start-ScheduledTask -TaskName $env:TASK_NAME
+            Start-Sleep -Seconds 5
+            Stop-ScheduledTask -TaskName $env:TASK_NAME
+            Write-Output "after stop: $((Get-ScheduledTask -TaskName $env:TASK_NAME).State)"
+            Write-Output 'Start/Stop OK. (java may still be running if the app started; stop it with deploy or manually)'
+          }
