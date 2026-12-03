@@ -134,7 +134,8 @@ Claude 없이 팀원이 그대로 따라 할 수 있게 쓴 문서다. 비밀 �
 - [ ] Environment `staging` 생성:
   - [ ] 필수 승인자 지정
   - [ ] 시크릿 4개: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `EDUHUB_JWT_SECRET`
-  - [ ] 변수 2개: `BACKEND_ROOT`, `APP_URL`
+  - [ ] 변수 3개: `BACKEND_ROOT`, `APP_URL`, `SERVICE_ACCOUNT`
+    - `SERVICE_ACCOUNT`: 예약 작업 EduHubBackend를 실행하는 계정. config 읽기 권한 부여 대상. 비어 있으면 runner 계정만 읽을 수 있어, 두 계정이 다르면 앱이 설정을 못 읽는다(배포 로그에 경고가 나온다).
   - [ ] 배포 브랜치는 `main`으로 제한
 - [ ] 스테이징 PC에 self-hosted runner 설치: label `eduhub-staging`(윈도우 기본 라벨과 함께), 서비스로 실행, 관리자 계정은 쓰지 않는다.
 - [ ] self-hosted runner 노출 범위(필수):

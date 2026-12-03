@@ -84,18 +84,22 @@ jobs:
           EDUHUB_JWT_SECRET: ${{ secrets.EDUHUB_JWT_SECRET }}
           BACKEND_ROOT: ${{ vars.BACKEND_ROOT }}
           APP_URL: ${{ vars.APP_URL }}
+          SERVICE_ACCOUNT: ${{ vars.SERVICE_ACCOUNT }}
           IN_ROLLBACK: ${{ inputs.rollback }}
           IN_VERSION: ${{ inputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
+          if (-not $env:SERVICE_ACCOUNT) {
+            Write-Warning 'SERVICE_ACCOUNT is empty: only the runner account can read config. If the EduHubBackend task runs as another account, the app cannot read its config.'
+          }
           if ($env:IN_ROLLBACK -eq 'true') {
-            & .\scripts\deploy-backend.ps1 -Root $env:BACKEND_ROOT -Rollback
+            & .\scripts\deploy-backend.ps1 -Root $env:BACKEND_ROOT -Rollback -ServiceAccount $env:SERVICE_ACCOUNT
           } elseif ($env:IN_VERSION) {
-            & .\scripts\deploy-backend.ps1 -Root $env:BACKEND_ROOT -Version $env:IN_VERSION
+            & .\scripts\deploy-backend.ps1 -Root $env:BACKEND_ROOT -Version $env:IN_VERSION -ServiceAccount $env:SERVICE_ACCOUNT
           } else {
             $jar = (Get-ChildItem -Path artifact -Filter 'eduhub-*.jar' | Select-Object -First 1).FullName
             if (-not $jar) { throw 'artifact jar not found' }
-            & .\scripts\deploy-backend.ps1 -Root $env:BACKEND_ROOT -Jar $jar
+            & .\scripts\deploy-backend.ps1 -Root $env:BACKEND_ROOT -Jar $jar -ServiceAccount $env:SERVICE_ACCOUNT
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: 스모크 확인
