@@ -2,7 +2,7 @@ package com.example.eduhub.enrollment;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.example.eduhub.common.error.ConflictException;
+import com.example.corp.common.error.BizException;
 import com.example.eduhub.course.application.CourseCommandService;
 import com.example.eduhub.course.application.SessionRequest;
 import com.example.eduhub.course.domain.Course;
@@ -494,10 +494,10 @@ class EnrollmentConcurrencyTest {
                     result.responses.add((EnrollmentResponse) value);
                   }
                 }
-              } catch (ConflictException e) {
+              } catch (BizException e) {
                 result
                     .conflicts
-                    .computeIfAbsent(e.getCode(), k -> new AtomicInteger())
+                    .computeIfAbsent(e.code().name(), k -> new AtomicInteger())
                     .incrementAndGet();
               } catch (Throwable t) {
                 result.unexpected.add(t);

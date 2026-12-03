@@ -1,9 +1,10 @@
 package com.example.eduhub.auth.application;
 
+import com.example.corp.common.error.BizException;
 import com.example.eduhub.auth.config.JwtProperties;
+import com.example.eduhub.auth.domain.AuthErrorCode;
 import com.example.eduhub.auth.domain.Employee;
 import com.example.eduhub.auth.domain.EmployeeRepository;
-import com.example.eduhub.common.error.UnauthorizedException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
@@ -58,7 +59,7 @@ public class AuthService {
     String hash = found.isPresent() ? found.get().getPasswordHash() : dummyHash;
     boolean matches = passwordEncoder.matches(request.getPassword(), hash);
     if (!found.isPresent() || !matches) {
-      throw new UnauthorizedException("INVALID_CREDENTIALS", INVALID_CREDENTIALS_MESSAGE);
+      throw new BizException(AuthErrorCode.INVALID_CREDENTIALS, INVALID_CREDENTIALS_MESSAGE);
     }
     Employee employee = found.get();
 
@@ -84,7 +85,7 @@ public class AuthService {
     Employee employee =
         employeeRepository
             .findById(id)
-            .orElseThrow(() -> new UnauthorizedException("UNAUTHORIZED", "인증이 필요합니다."));
+            .orElseThrow(() -> new BizException(AuthErrorCode.UNAUTHORIZED, "인증이 필요합니다."));
     return UserResponse.from(employee);
   }
 }

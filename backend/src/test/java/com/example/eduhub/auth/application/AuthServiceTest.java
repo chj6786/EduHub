@@ -3,11 +3,11 @@ package com.example.eduhub.auth.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.example.corp.common.error.BizException;
 import com.example.eduhub.auth.config.JwtConfig;
 import com.example.eduhub.auth.domain.Employee;
 import com.example.eduhub.auth.domain.EmployeeRepository;
 import com.example.eduhub.auth.domain.EmployeeRole;
-import com.example.eduhub.common.error.UnauthorizedException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -83,10 +83,10 @@ class AuthServiceTest {
     Throwable unknown = catchLoginFailure(new LoginRequest("A-9999", randomPassword()));
     Throwable wrong = catchLoginFailure(new LoginRequest("A-0002", randomPassword()));
 
-    assertThat(unknown).isInstanceOf(UnauthorizedException.class);
-    assertThat(wrong).isInstanceOf(UnauthorizedException.class);
-    assertThat(((UnauthorizedException) unknown).getCode()).isEqualTo("INVALID_CREDENTIALS");
-    assertThat(((UnauthorizedException) wrong).getCode()).isEqualTo("INVALID_CREDENTIALS");
+    assertThat(unknown).isInstanceOf(BizException.class);
+    assertThat(wrong).isInstanceOf(BizException.class);
+    assertThat(((BizException) unknown).code().name()).isEqualTo("INVALID_CREDENTIALS");
+    assertThat(((BizException) wrong).code().name()).isEqualTo("INVALID_CREDENTIALS");
     assertThat(unknown.getMessage()).isEqualTo(wrong.getMessage());
   }
 
@@ -132,8 +132,8 @@ class AuthServiceTest {
   @Test
   void me_missing_throwsUnauthorized() {
     assertThatThrownBy(() -> authService.me(Long.MAX_VALUE))
-        .isInstanceOf(UnauthorizedException.class)
-        .extracting(e -> ((UnauthorizedException) e).getCode())
+        .isInstanceOf(BizException.class)
+        .extracting(e -> ((BizException) e).code().name())
         .isEqualTo("UNAUTHORIZED");
   }
 }

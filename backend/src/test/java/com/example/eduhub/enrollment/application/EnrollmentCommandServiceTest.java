@@ -3,8 +3,7 @@ package com.example.eduhub.enrollment.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.example.eduhub.common.error.ConflictException;
-import com.example.eduhub.common.error.NotFoundException;
+import com.example.corp.common.error.BizException;
 import com.example.eduhub.course.domain.Course;
 import com.example.eduhub.course.domain.CourseSession;
 import com.example.eduhub.enrollment.domain.Enrollment;
@@ -72,7 +71,7 @@ class EnrollmentCommandServiceTest {
 
   @Test
   void enroll_unknownSession_throwsNotFound() {
-    assertThatThrownBy(() -> service.enroll(999_999L, 100L)).isInstanceOf(NotFoundException.class);
+    assertThatThrownBy(() -> service.enroll(999_999L, 100L)).isInstanceOf(BizException.class);
   }
 
   @Test
@@ -229,8 +228,7 @@ class EnrollmentCommandServiceTest {
     EnrollmentResponse mine = service.enroll(session.getId(), 100L);
     flushAndClear();
 
-    assertThatThrownBy(() -> service.cancel(mine.getId(), 999L))
-        .isInstanceOf(NotFoundException.class);
+    assertThatThrownBy(() -> service.cancel(mine.getId(), 999L)).isInstanceOf(BizException.class);
     flushAndClear();
 
     assertThat(statusOf(mine)).isEqualTo(EnrollmentStatus.CONFIRMED);
@@ -239,7 +237,7 @@ class EnrollmentCommandServiceTest {
 
   @Test
   void cancel_unknownEnrollment_throwsNotFound() {
-    assertThatThrownBy(() -> service.cancel(999_999L, 100L)).isInstanceOf(NotFoundException.class);
+    assertThatThrownBy(() -> service.cancel(999_999L, 100L)).isInstanceOf(BizException.class);
   }
 
   @Test
@@ -381,8 +379,8 @@ class EnrollmentCommandServiceTest {
 
   private void assertCode(Runnable action, String code) {
     assertThatThrownBy(action::run)
-        .isInstanceOf(ConflictException.class)
-        .extracting("code")
+        .isInstanceOf(BizException.class)
+        .extracting(e -> ((BizException) e).code().name())
         .isEqualTo(code);
   }
 

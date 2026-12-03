@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.example.eduhub.common.error.ConflictException;
+import com.example.corp.common.error.BizException;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 
@@ -28,11 +28,14 @@ class CourseSessionTest {
   }
 
   @Test
-  void increaseConfirmed_atCapacity_throwsIllegalState() {
+  void increaseConfirmed_atCapacity_throwsInternalError() {
     CourseSession s = session(TODAY.plusDays(1), 1);
     s.increaseConfirmed();
 
-    assertThatThrownBy(s::increaseConfirmed).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(s::increaseConfirmed)
+        .isInstanceOf(BizException.class)
+        .extracting(x -> ((BizException) x).code().name())
+        .isEqualTo("INTERNAL_ERROR");
     assertThat(s.getConfirmedCount()).isEqualTo(1);
   }
 
@@ -66,8 +69,8 @@ class CourseSessionTest {
     s.close();
 
     assertThatThrownBy(() -> s.ensureEnrollable(TODAY))
-        .isInstanceOf(ConflictException.class)
-        .extracting("code")
+        .isInstanceOf(BizException.class)
+        .extracting(e -> ((BizException) e).code().name())
         .isEqualTo("SESSION_CLOSED");
   }
 
@@ -76,8 +79,8 @@ class CourseSessionTest {
     CourseSession s = session(TODAY, 1);
 
     assertThatThrownBy(() -> s.ensureEnrollable(TODAY))
-        .isInstanceOf(ConflictException.class)
-        .extracting("code")
+        .isInstanceOf(BizException.class)
+        .extracting(e -> ((BizException) e).code().name())
         .isEqualTo("SESSION_STARTED");
   }
 
@@ -86,8 +89,8 @@ class CourseSessionTest {
     CourseSession s = session(TODAY.minusDays(1), 1);
 
     assertThatThrownBy(() -> s.ensureEnrollable(TODAY))
-        .isInstanceOf(ConflictException.class)
-        .extracting("code")
+        .isInstanceOf(BizException.class)
+        .extracting(e -> ((BizException) e).code().name())
         .isEqualTo("SESSION_STARTED");
   }
 
@@ -105,8 +108,8 @@ class CourseSessionTest {
     s.increaseConfirmed();
 
     assertThatThrownBy(() -> s.update(TODAY.plusDays(2), "강의실 B", 1, TODAY))
-        .isInstanceOf(ConflictException.class)
-        .extracting("code")
+        .isInstanceOf(BizException.class)
+        .extracting(e -> ((BizException) e).code().name())
         .isEqualTo("CAPACITY_BELOW_CONFIRMED");
     assertThat(s.getCapacity()).isEqualTo(3);
   }
@@ -144,10 +147,13 @@ class CourseSessionTest {
   }
 
   @Test
-  void decreaseConfirmed_atZero_throwsIllegalState() {
+  void decreaseConfirmed_atZero_throwsInternalError() {
     CourseSession s = session(TODAY.plusDays(1), 2);
 
-    assertThatThrownBy(s::decreaseConfirmed).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(s::decreaseConfirmed)
+        .isInstanceOf(BizException.class)
+        .extracting(x -> ((BizException) x).code().name())
+        .isEqualTo("INTERNAL_ERROR");
     assertThat(s.getConfirmedCount()).isEqualTo(0);
   }
 
@@ -157,8 +163,8 @@ class CourseSessionTest {
     s.close();
 
     assertThatThrownBy(() -> s.ensureCancellable(TODAY))
-        .isInstanceOf(ConflictException.class)
-        .extracting("code")
+        .isInstanceOf(BizException.class)
+        .extracting(e -> ((BizException) e).code().name())
         .isEqualTo("SESSION_CLOSED");
   }
 
@@ -167,8 +173,8 @@ class CourseSessionTest {
     CourseSession s = session(TODAY, 1);
 
     assertThatThrownBy(() -> s.ensureCancellable(TODAY))
-        .isInstanceOf(ConflictException.class)
-        .extracting("code")
+        .isInstanceOf(BizException.class)
+        .extracting(e -> ((BizException) e).code().name())
         .isEqualTo("SESSION_STARTED");
   }
 
@@ -195,8 +201,8 @@ class CourseSessionTest {
       CourseSession s = session(start, 3);
 
       assertThatThrownBy(() -> s.update(TODAY.plusDays(5), "강의실 B", 4, TODAY))
-          .isInstanceOf(ConflictException.class)
-          .extracting("code")
+          .isInstanceOf(BizException.class)
+          .extracting(e -> ((BizException) e).code().name())
           .isEqualTo("SESSION_START_DATE_LOCKED");
       assertThat(s.getStartDate()).isEqualTo(start);
       assertThat(s.getPlace()).isEqualTo("강의실 A");
@@ -231,12 +237,12 @@ class CourseSessionTest {
     s.increaseConfirmed();
 
     assertThatThrownBy(() -> s.update(TODAY.plusDays(5), "강의실 A", 1, TODAY))
-        .extracting("code")
+        .extracting(e -> ((BizException) e).code().name())
         .isEqualTo("SESSION_START_DATE_LOCKED");
 
     s.close();
     assertThatThrownBy(() -> s.update(TODAY.plusDays(5), "강의실 A", 1, TODAY))
-        .extracting("code")
+        .extracting(e -> ((BizException) e).code().name())
         .isEqualTo("SESSION_CLOSED");
   }
 }

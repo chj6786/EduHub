@@ -3,8 +3,9 @@ package com.example.eduhub.course.application;
 import static com.example.eduhub.course.domain.CourseSpecifications.categoryEquals;
 import static com.example.eduhub.course.domain.CourseSpecifications.titleContains;
 
+import com.example.corp.common.error.BizException;
 import com.example.eduhub.common.api.PageResponse;
-import com.example.eduhub.common.error.NotFoundException;
+import com.example.eduhub.common.error.GeneralErrorCode;
 import com.example.eduhub.course.domain.Course;
 import com.example.eduhub.course.domain.CourseRepository;
 import com.example.eduhub.course.domain.CourseSessionRepository;
@@ -38,12 +39,14 @@ public class CourseQueryService {
         courseRepository.findAll(spec, pageable).map(CourseSummaryResponse::from));
   }
 
-  /** 과정 상세와 회차 목록을 조회한다. 없는 id면 NotFoundException (FR-02). */
+  /** 과정 상세와 회차 목록을 조회한다. 없는 id면 BizException (FR-02). */
   public CourseDetailResponse getDetail(Long courseId) {
     Course course =
         courseRepository
             .findById(courseId)
-            .orElseThrow(() -> new NotFoundException("과정을 찾을 수 없습니다. id=" + courseId));
+            .orElseThrow(
+                () ->
+                    new BizException(GeneralErrorCode.NOT_FOUND, "과정을 찾을 수 없습니다. id=" + courseId));
     List<SessionResponse> sessions =
         courseSessionRepository.findByCourseIdOrderByStartDateAsc(courseId).stream()
             .map(SessionResponse::from)

@@ -1,6 +1,7 @@
 package com.example.eduhub.course.domain;
 
-import com.example.eduhub.common.error.ConflictException;
+import com.example.corp.common.error.BizException;
+import com.example.eduhub.common.error.GeneralErrorCode;
 import java.time.LocalDate;
 import javax.persistence.Column;
 import javax.persistence.Entity;
@@ -64,15 +65,16 @@ public class CourseSession {
    */
   public boolean update(LocalDate startDate, String place, int capacity, LocalDate today) {
     if (status == CourseSessionStatus.CLOSED) {
-      throw new ConflictException("SESSION_CLOSED", "종료된 회차입니다. id=" + id);
+      throw new BizException(CourseErrorCode.SESSION_CLOSED, "종료된 회차입니다. id=" + id);
     }
     if (!this.startDate.isAfter(today) && !this.startDate.equals(startDate)) {
-      throw new ConflictException(
-          "SESSION_START_DATE_LOCKED", "이미 시작했거나 오늘 시작하는 회차의 시작일은 바꿀 수 없습니다. id=" + id);
+      throw new BizException(
+          CourseErrorCode.SESSION_START_DATE_LOCKED,
+          "이미 시작했거나 오늘 시작하는 회차의 시작일은 바꿀 수 없습니다. id=" + id);
     }
     if (capacity < confirmedCount) {
-      throw new ConflictException(
-          "CAPACITY_BELOW_CONFIRMED",
+      throw new BizException(
+          CourseErrorCode.CAPACITY_BELOW_CONFIRMED,
           "정원을 확정 인원(" + confirmedCount + "명)보다 작게 줄일 수 없습니다. id=" + id);
     }
     this.startDate = startDate;
@@ -94,10 +96,10 @@ public class CourseSession {
 
   private void ensureNotClosedNorStarted(LocalDate today) {
     if (status == CourseSessionStatus.CLOSED) {
-      throw new ConflictException("SESSION_CLOSED", "종료된 회차입니다. id=" + id);
+      throw new BizException(CourseErrorCode.SESSION_CLOSED, "종료된 회차입니다. id=" + id);
     }
     if (!startDate.isAfter(today)) {
-      throw new ConflictException("SESSION_STARTED", "이미 시작했거나 오늘 시작하는 회차입니다. id=" + id);
+      throw new BizException(CourseErrorCode.SESSION_STARTED, "이미 시작했거나 오늘 시작하는 회차입니다. id=" + id);
     }
   }
 
@@ -106,7 +108,7 @@ public class CourseSession {
    */
   public void increaseConfirmed() {
     if (confirmedCount >= capacity) {
-      throw new IllegalStateException("정원이 찼는데 확정 인원을 늘렸습니다. id=" + id);
+      throw new BizException(GeneralErrorCode.INTERNAL_ERROR, "정원이 찼는데 확정 인원을 늘렸습니다. id=" + id);
     }
     this.confirmedCount++;
   }
@@ -119,7 +121,7 @@ public class CourseSession {
   /** 확정 인원을 1 줄인다. 0이면 정합성 위반이다. 회차 행 락 안에서만 호출한다 (FR-06, NFR-01). */
   public void decreaseConfirmed() {
     if (confirmedCount <= 0) {
-      throw new IllegalStateException("확정 인원이 0입니다. id=" + id);
+      throw new BizException(GeneralErrorCode.INTERNAL_ERROR, "확정 인원이 0입니다. id=" + id);
     }
     this.confirmedCount--;
   }

@@ -10,8 +10,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.corp.common.error.BizException;
 import com.example.eduhub.auth.config.SecurityConfig;
-import com.example.eduhub.common.error.NotFoundException;
+import com.example.eduhub.common.error.GeneralErrorCode;
 import com.example.eduhub.common.error.SecurityErrorHandlers;
 import com.example.eduhub.course.domain.CourseSessionStatus;
 import com.example.eduhub.enrollment.application.CompletionRequest;
@@ -92,7 +93,8 @@ class AdminEnrollmentControllerTest {
 
   @Test
   void roster_unknownSession_returns404() throws Exception {
-    given(rosterService.roster(5L)).willThrow(new NotFoundException("회차를 찾을 수 없습니다."));
+    given(rosterService.roster(5L))
+        .willThrow(new BizException(GeneralErrorCode.NOT_FOUND, "회차를 찾을 수 없습니다."));
 
     mockMvc
         .perform(get(ROSTER).with(admin()))
@@ -222,7 +224,7 @@ class AdminEnrollmentControllerTest {
   @Test
   void complete_unknownSession_returns404() throws Exception {
     given(rosterService.complete(eq(5L), any(CompletionRequest.class)))
-        .willThrow(new NotFoundException("회차를 찾을 수 없습니다."));
+        .willThrow(new BizException(GeneralErrorCode.NOT_FOUND, "회차를 찾을 수 없습니다."));
 
     postCompletions("{\"employeeIds\":[1]}")
         .andExpect(status().isNotFound())
