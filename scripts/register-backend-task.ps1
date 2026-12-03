@@ -7,7 +7,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Root,
     [Parameter(Mandatory = $true)][string]$User,
     [string]$JavaExe = 'java',
-    [string]$Profile = 'staging',
+    [string]$SpringProfile = 'staging',
     [string]$TaskName = 'EduHubBackend'
 )
 
@@ -18,11 +18,11 @@ foreach ($d in @($Root, (Join-Path $Root 'config'), (Join-Path $Root 'logs'), (J
 }
 
 $jar = Join-Path $Root 'current.jar'
-$cfg = (Join-Path $Root 'config') + '\'
+$cfg = ((Join-Path $Root 'config') -replace '\\', '/') + '/'
 $log = Join-Path (Join-Path $Root 'logs') 'eduhub.log'
 
 # cmd /c wrapper so stdout/stderr go to logs\eduhub.log
-$inner = '"{0}" -jar "{1}" --spring.profiles.active={2} --spring.config.additional-location=file:{3} >> "{4}" 2>&1' -f $JavaExe, $jar, $Profile, $cfg, $log
+$inner = '"{0}" -jar "{1}" --spring.profiles.active={2} --spring.config.additional-location=file:{3} >> "{4}" 2>&1' -f $JavaExe, $jar, $SpringProfile, $cfg, $log
 $arg = '/c "' + $inner + '"'
 
 $action = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument $arg -WorkingDirectory $Root

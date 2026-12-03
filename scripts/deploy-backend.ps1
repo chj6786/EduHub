@@ -19,7 +19,9 @@ param(
     [string]$Version,
     [string]$TaskName = 'EduHubBackend',
     [string]$HealthUrl = 'http://localhost:8080/api/health',
-    [int]$KeepReleases = 5
+    [int]$KeepReleases = 5,
+    # Account that runs the scheduled task; gets read access to config\application.properties.
+    [string]$ServiceAccount = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -58,29 +60,51 @@ function Read-Ver([string]$path) {
     return ''
 }
 
-function Write-Config {
-    # Write only the values present in env. Same names as application.yml placeholders.
-    $names = @('DB_URL', 'DB_USERNAME', 'DB_PASSWORD', 'EDUHUB_JWT_SECRET')
-    $lines = @()
-    foreach ($n in $names) {
-        $val = [Environment]::GetEnvironmentVariable($n)
-        if ($val) {
-            # escape for .properties: backslash, and newlines are not expected
-            $esc = $val.Replace('\', '\\')
-            $lines += ('{0}={1}' -f $n, $esc)
-        }
+function ConvertTo-PropValue([string]$val) {
+    # .properties is read as ISO-8859-1: escape backslash and non-ASCII as \uXXXX
+    $sb = New-Object System.Text.StringBuilder
+    foreach ($ch in $val.ToCharArray()) {
+        if ($ch -eq '\') { [void]$sb.Append('\\') }
+        elseif ([int]$ch -gt 126 -or [int]$ch -lt 32) { [void]$sb.Append(('\u{0:x4}' -f [int]$ch)) }
+        else { [void]$sb.Append($ch) }
     }
-    if ($lines.Count -eq 0) {
+    return $sb.ToString()
+}
+
+function Set-ConfigAcl([string]$path) {
+    # Break inheritance; allow only SYSTEM, Administrators and the task account.
+    $reader = $ServiceAccount
+    if (-not $reader) { $reader = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name }
+    & icacls.exe $path /inheritance:r /grant:r '*S-1-5-18:(F)' '*S-1-5-32-544:(F)' ('{0}:(R)' -f $reader) | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'icacls failed on application.properties' }
+}
+
+function Write-Config {
+    # All four secrets or none. Partial set is an error (names only in the message, never values).
+    $names = @('DB_URL', 'DB_USERNAME', 'DB_PASSWORD', 'EDUHUB_JWT_SECRET')
+    $missing = @($names | Where-Object { -not [Environment]::GetEnvironmentVariable($_) })
+    if ($missing.Count -eq $names.Count) {
         Write-Output 'config: no secrets in env, keeping existing application.properties'
         return
     }
+    if ($missing.Count -gt 0) {
+        throw ('Missing env variables: ' + ($missing -join ', '))
+    }
+    $lines = @()
+    foreach ($n in $names) {
+        $lines += ('{0}={1}' -f $n, (ConvertTo-PropValue ([Environment]::GetEnvironmentVariable($n))))
+    }
     $path = Join-Path $configDir 'application.properties'
+    # Create an empty file and restrict ACL BEFORE writing secrets.
+    if (-not (Test-Path $path)) { New-Item -ItemType File -Path $path | Out-Null }
+    Set-ConfigAcl $path
     $text = ($lines -join "`r`n") + "`r`n"
     [System.IO.File]::WriteAllText($path, $text, (New-Object System.Text.UTF8Encoding($false)))
-    Write-Output ('config: wrote {0} keys to application.properties (values hidden)' -f $lines.Count)
+    Write-Output 'config: wrote 4 keys to application.properties (values hidden)'
 }
 
 function Stop-App {
+    $script:Stopped = $true
     $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop
     if ($task.State -eq 'Running') { Stop-ScheduledTask -TaskName $TaskName }
     # wait for the task to leave Running and for java holding current.jar to exit
@@ -110,13 +134,16 @@ function Wait-Healthy {
 }
 
 # Swap current.jar to the given release, start, and report health.
+# The new jar is staged as current.jar.new BEFORE stopping, then moved into place.
 function Switch-To([string]$ver) {
     $src = Join-Path $releases ('eduhub-{0}.jar' -f $ver)
     if (-not (Test-Path $src)) { throw ('Release not found: eduhub-{0}.jar' -f $ver) }
+    $staged = $currentJar + '.new'
+    Copy-Item -Path $src -Destination $staged -Force
     Stop-App
-    Copy-Item -Path $src -Destination $currentJar -Force
+    Move-Item -Path $staged -Destination $currentJar -Force
     Start-ScheduledTask -TaskName $TaskName
-    return (Wait-Healthy)
+    return [bool](Wait-Healthy)
 }
 
 function Remove-OldReleases {
@@ -132,6 +159,7 @@ function Remove-OldReleases {
     }
 }
 
+$script:Stopped = $false
 $oldVer = Read-Ver $currentTxt
 $action = ''
 $target = ''
@@ -141,6 +169,7 @@ if ($Jar) {
     $name = [System.IO.Path]::GetFileNameWithoutExtension($Jar)
     if ($name -notmatch '^eduhub-(.+)$') { throw 'Jar name must be eduhub-<version>.jar' }
     $target = $Matches[1]
+    if ($target -notmatch '^[0-9A-Za-z._-]+$') { throw 'Invalid version in jar name.' }
     $action = 'deploy'
     # 1. copy new jar into releases
     Copy-Item -Path $Jar -Destination (Join-Path $releases ('eduhub-{0}.jar' -f $target)) -Force
@@ -153,6 +182,12 @@ if ($Jar) {
     $action = 'version'
 }
 
+if ($action -ne 'deploy' -and $target -eq (Read-Ver $brokenTxt)) {
+    Write-History $action $target 'fail:version-marked-broken'
+    Write-Output 'Refusing: this version is recorded in broken.txt. Delete broken.txt to override.'
+    exit 1
+}
+
 if ($target -eq $oldVer -and $action -ne 'deploy') {
     Write-History $action $target 'skip:already-current'
     exit 0
@@ -160,9 +195,18 @@ if ($target -eq $oldVer -and $action -ne 'deploy') {
 
 try {
     Write-Config
-    $ok = Switch-To $target
+    $ok = [bool](Switch-To $target)
 } catch {
     Write-History $action $target ('fail:' + $_.Exception.Message)
+    # If the app was already stopped, try once to bring the previous version back.
+    if ($script:Stopped -and $oldVer -and $oldVer -ne $target) {
+        try {
+            $restored = [bool](Switch-To $oldVer)
+            if ($restored) { Write-History 'auto-restore' $oldVer 'ok' } else { Write-History 'auto-restore' $oldVer 'fail:unhealthy' }
+        } catch {
+            Write-History 'auto-restore' $oldVer ('fail:' + $_.Exception.Message)
+        }
+    }
     exit 1
 }
 
@@ -179,7 +223,7 @@ Set-Content -Path $brokenTxt -Value $target -Encoding ASCII
 Write-History $action $target 'fail:unhealthy'
 if ($oldVer -and $oldVer -ne $target) {
     try {
-        $restored = Switch-To $oldVer
+        $restored = [bool](Switch-To $oldVer)
         if ($restored) { Write-History 'auto-restore' $oldVer 'ok' }
         else { Write-History 'auto-restore' $oldVer 'fail:unhealthy' }
     } catch {

@@ -64,8 +64,11 @@ jobs:
     runs-on: [self-hosted, windows, eduhub-staging]
     # 필수 승인자는 Environment 설정에서 사람이 지정한다.
     environment: staging
+    # deploy does not wait for CI on purpose: the required PR checks (backend/frontend) gate main.
     steps:
       - uses: actions/checkout@v4.2.2
+        with:
+          persist-credentials: false
       - name: artifact 받기
         if: ${{ needs.build.result == 'success' }}
         uses: actions/download-artifact@v4.3.0

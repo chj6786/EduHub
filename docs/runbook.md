@@ -36,7 +36,7 @@ Claude 없이 팀원이 그대로 따라 할 수 있게 쓴 문서다. 비밀 �
 - 누가: 병합한 사람이 진행 상황을 지켜보고, Environment `staging`의 필수 승인자가 승인한다.
 - 어디서: GitHub 저장소의 Actions 탭, 스테이징 PC(self-hosted runner).
 - 순서:
-  1. 배포할 버전을 확인한다. 버전은 커밋 SHA 앞 12자다. `git log -1 --format=%h%n%H main` 또는 GitHub의 main 최신 커밋에서 확인한다.
+  1. 배포할 버전을 확인한다. 버전은 커밋 SHA 앞 12자다. `git rev-parse --short=12 main`(Git Bash 또는 PowerShell, 최신 main을 `git pull`한 뒤)으로 확인한다. 워크플로가 SHA 앞 12자를 쓰므로 `--short=12`를 꼭 붙인다.
   2. Actions -> `deploy-backend` 실행을 열고 build 잡이 성공했는지 본다.
   3. deploy 잡이 "Waiting for approval" 상태면 승인자가 Review deployments에서 승인한다.
   4. deploy 잡이 끝나면 스모크 단계(`/api/health`가 UP, `/api/v1/courses`가 200)가 통과했는지 본다.
@@ -45,12 +45,13 @@ Claude 없이 팀원이 그대로 따라 할 수 있게 쓴 문서다. 비밀 �
   Invoke-WebRequest -UseBasicParsing <APP_URL>/api/health
   ```
   스테이징 PC의 `deploy-history.log` 마지막 줄이 `ok`이고 `current.txt`가 방금 버전이다.
+- 스크립트 실행 위치: 스테이징 PC의 저장소 clone 폴더(또는 runner 작업 폴더 `_work\EduHub\EduHub`)에서 실행한다. 아래와 3절의 `.\scripts\...` 경로는 그 폴더 기준이다.
 - 수동 배포(runner를 못 쓸 때, 스테이징 PC의 PowerShell에서. jar는 Actions의 `backend-jar` artifact에서 내려받는다):
   ```
   $env:DB_URL = '...'; ...   # 값은 시크릿 소유자에게 받는다. 이력(history)에 남기지 않도록 주의
   .\scripts\deploy-backend.ps1 -Root <BACKEND_ROOT> -Jar C:\경로\eduhub-<SHA12>.jar
   ```
-  시크릿 환경 변수를 주지 않으면 기존 `config\application.properties`를 그대로 쓴다.
+  시크릿 환경 변수 4개를 모두 주면 `config\application.properties`를 새로 쓰고, 하나도 안 주면 기존 파일을 그대로 쓴다. 일부만 주면 스크립트가 빠진 변수 이름을 알려 주고 중단한다. 비ASCII 문자는 `.properties` 규칙에 맞게 `\uXXXX`로 자동 변환된다. 파일 접근은 SYSTEM, Administrators, `-ServiceAccount`(예약 작업 실행 계정)로 제한된다(생략하면 현재 사용자).
 - 실패 시: 스크립트가 헬스 실패를 감지하면 이전 버전으로 자동 복구하고 exit 1로 끝난다. `broken.txt`에 실패한 버전이 남는다. 로그는 `<BACKEND_ROOT>\logs\eduhub.log`를 본다. 원인을 모르겠으면 3절로 가서 상태를 확정하고 6절로 에스컬레이션한다.
 
 ## 3. 롤백
@@ -90,7 +91,7 @@ Claude 없이 팀원이 그대로 따라 할 수 있게 쓴 문서다. 비밀 �
 
 ### 롤백 뒤 필수 조치
 
-1. 장애 버전은 `broken.txt`에 있다. 같은 버전을 다시 배포하지 않는다.
+1. 장애 버전은 `broken.txt`에 있다. 같은 버전을 다시 배포하지 않는다(스크립트도 `-Rollback`/`-Version`이 `broken.txt`의 버전이면 거부한다).
 2. main에는 문제 커밋이 그대로 있다. 다음 main 변경이 자동 배포되므로 revert PR(B)이나 수정 PR을 먼저 만든다.
 3. DB 마이그레이션이 포함된 버전이었다면 스키마는 자동으로 돌아가지 않는다. 롤백 전에 개발 담당에게 호환 여부를 확인한다.
 4. 팀 채널에 원인, 영향 범위, 조치를 남긴다.
@@ -136,6 +137,14 @@ Claude 없이 팀원이 그대로 따라 할 수 있게 쓴 문서다. 비밀 �
   - [ ] 변수 2개: `BACKEND_ROOT`, `APP_URL`
   - [ ] 배포 브랜치는 `main`으로 제한
 - [ ] 스테이징 PC에 self-hosted runner 설치: label `eduhub-staging`(윈도우 기본 라벨과 함께), 서비스로 실행, 관리자 계정은 쓰지 않는다.
+- [ ] self-hosted runner 노출 범위(필수):
+  - [ ] 저장소는 private이어야 한다.
+  - [ ] runner는 이 저장소 전용으로만 쓴다(다른 저장소·조직과 공유하지 않는다).
+  - [ ] 외부 협력자와 fork의 워크플로는 승인 후에만 실행한다(Settings -> Actions의 승인 정책).
+  - [ ] 저장소 쓰기 권한자를 최소로 둔다.
+  - [ ] runner 계정 권한: `<BACKEND_ROOT>` 읽기/쓰기, `EduHubBackend` 작업 시작/중지만. 관리자, 도메인 관리자, 다른 폴더 권한은 주지 않는다.
+- [ ] runner 계정이 `EduHubBackend` 작업을 Start/Stop할 권한이 있는지 확인한다(예: 그 계정으로 `Start-ScheduledTask -TaskName EduHubBackend`와 `Stop-ScheduledTask`가 되는지).
+- [ ] `<BACKEND_ROOT>\config\application.properties`는 첫 배포 후 권한을 확인한다(`icacls <경로>`): 상속 없음, SYSTEM, Administrators, 예약 작업 실행 계정(`-ServiceAccount`)만 있어야 한다. 배포 스크립트가 자동으로 설정하지만 직접 확인한다.
 - [ ] 스테이징 PC에 Java 8 JRE 설치 확인(`java -version`).
 - [ ] 스테이징 PC, 관리자 PowerShell: `Set-ExecutionPolicy RemoteSigned -Scope LocalMachine`
 - [ ] 스테이징 PC, 관리자 PowerShell: `.\scripts\register-backend-task.ps1 -Root <BACKEND_ROOT> -User <실행 계정> -JavaExe <java.exe 경로>`. 이후 `Get-ScheduledTask -TaskName EduHubBackend`로 확인.
