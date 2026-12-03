@@ -1,0 +1,167 @@
+# 스테이징 프론트 배포 (MFE-06 T7). main push 또는 수동 실행.
+# 바뀐 앱만 골라(remote 먼저, shell 마지막) 빌드하고 스테이징 웹 루트에 배포한다.
+# pull_request 트리거는 두지 않는다: self-hosted 러너에서 리뷰 전 코드가 실행되면 안 된다.
+name: deploy-frontend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - 'scripts/deploy-frontend.ps1'
+      - 'scripts/changed-frontend-apps.sh'
+      - '.github/workflows/deploy-frontend.yml'
+  workflow_dispatch:
+    inputs:
+      app:
+        description: '배포할 앱'
+        type: choice
+        options:
+          - all
+          - shell
+          - course-mfe
+          - enrollment-mfe
+        default: all
+      rollback:
+        description: '직전 버전으로 롤백(build 생략)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-frontend-staging
+  cancel-in-progress: false
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # gh run list로 마지막 성공 배포를 찾는다
+    outputs:
+      apps: ${{ steps.pick.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 비교 기준(마지막 성공한 push 배포) 찾기
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # 실패해도 잡은 죽지 않는다. BASE가 비면 셋 다 배포한다.
+          if ! BASE="$(gh run list --workflow deploy-frontend.yml --branch main --event push --status success --limit 1 --json headSha --jq '.[0].headSha // empty')"; then
+            BASE=""
+            echo "::warning::could not read last successful run; deploying all apps"
+          fi
+          echo "BASE=$BASE" >> "$GITHUB_ENV"
+          echo "base: ${BASE:-(none)}"
+      - name: 배포할 앱 고르기
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_APP: ${{ inputs.app }}
+        run: |
+          set -euo pipefail
+          bash scripts/changed-frontend-apps.sh >> "$GITHUB_OUTPUT"
+          echo "selected: $(grep '^apps=' "$GITHUB_OUTPUT")"
+
+  build:
+    needs: changes
+    if: ${{ needs.changes.outputs.apps != '[]' && inputs.rollback != true }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        app: ${{ fromJSON(needs.changes.outputs.apps) }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: 설치
+        working-directory: frontend
+        run: npm ci
+      - name: 테스트
+        working-directory: frontend
+        env:
+          APP: ${{ matrix.app }}
+        run: npm test -w "apps/$APP"
+      - name: 배포용 빌드
+        working-directory: frontend
+        env:
+          APP: ${{ matrix.app }}
+        run: npm run build:deploy -w "apps/$APP"
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: frontend-${{ matrix.app }}
+          path: frontend/apps/${{ matrix.app }}/dist
+          retention-days: 30
+          if-no-files-found: error
+
+  deploy:
+    needs: [changes, build]
+    if: ${{ always() && needs.changes.result == 'success' && needs.changes.outputs.apps != '[]' && (needs.build.result == 'success' || (inputs.rollback == true && needs.build.result == 'skipped')) }}
+    runs-on: [self-hosted, windows, eduhub-staging]
+    # 필수 승인자는 Environment 설정에서 사람이 지정한다.
+    environment: staging
+    # deploy does not wait for CI on purpose: the required PR checks (backend/frontend) gate main.
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          persist-credentials: false
+      - name: artifact 받기
+        if: ${{ inputs.rollback != true }}
+        uses: actions/download-artifact@v4.3.0
+        with:
+          pattern: frontend-*
+          path: artifacts
+      - name: 배포
+        shell: powershell
+        env:
+          APPS: ${{ needs.changes.outputs.apps }}
+          ROLLBACK: ${{ inputs.rollback }}
+          WEB_ROOT: ${{ vars.FRONTEND_WEB_ROOT }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:WEB_ROOT) { throw 'FRONTEND_WEB_ROOT variable is empty' }
+          if (-not $env:APPS) { throw 'APPS is empty' }
+          $apps = @($env:APPS | ConvertFrom-Json)
+          if ($apps.Count -eq 0) { throw 'no apps to deploy' }
+          # apps 순서(remote 먼저, shell 마지막)를 그대로 따른다.
+          foreach ($app in $apps) {
+            if ($env:ROLLBACK -eq 'true') {
+              & .\scripts\deploy-frontend.ps1 -App $app -WebRoot $env:WEB_ROOT -Rollback
+            } else {
+              & .\scripts\deploy-frontend.ps1 -App $app -Source "artifacts\frontend-$app" -WebRoot $env:WEB_ROOT
+            }
+            # 스크립트는 실패 시 throw하고 $ErrorActionPreference='Stop'이 이를 스텝 실패로 만든다. $LASTEXITCODE는 성공해도 $null이라 검사하지 않는다.
+          }
+      - name: 스모크 확인
+        shell: powershell
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Test-Url($url, $check) {
+            for ($i = 1; $i -le 6; $i++) {
+              try {
+                $r = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 10
+                if (& $check $r) { Write-Output "OK: $url"; return }
+              } catch { Write-Output "retry ${i}: $url" }
+              Start-Sleep -Seconds 5
+            }
+            throw "smoke failed: $url"
+          }
+          $base = $env:APP_URL.TrimEnd('/')
+          foreach ($path in @('/', '/courses', '/mfe/course/remoteEntry.js', '/mfe/enrollment/remoteEntry.js', '/api/v1/courses')) {
+            Test-Url "$base$path" { param($r) $r.StatusCode -eq 200 }
+          }
