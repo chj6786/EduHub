@@ -131,16 +131,26 @@ function Stop-App {
     if ($task.State -eq 'Running') { Stop-ScheduledTask -TaskName $TaskName }
     # wait for the task to leave Running and for java holding current.jar to exit
     $deadline = (Get-Date).AddSeconds(60)
+    $warnedStop = $false
     while ((Get-Date) -lt $deadline) {
         $state = (Get-ScheduledTask -TaskName $TaskName).State
         $procs = @(Get-WmiObject Win32_Process -Filter "Name='java.exe'" |
                 Where-Object { $_.CommandLine -and $_.CommandLine.Contains($currentJar) })
         if ($state -ne 'Running' -and $procs.Count -eq 0) { return }
         # Stop-ScheduledTask may leave the child java running; end it explicitly
-        foreach ($p in $procs) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
+        foreach ($p in $procs) {
+            try {
+                Stop-Process -Id $p.ProcessId -Force -ErrorAction Stop
+            } catch {
+                if (-not $warnedStop) {
+                    $warnedStop = $true
+                    Write-Warning ('Cannot end java (pid {0}): {1} It may belong to another account. End it as an administrator, or run the runner and the task as the same account.' -f $p.ProcessId, $_.Exception.Message)
+                }
+            }
+        }
         Start-Sleep -Seconds 2
     }
-    throw 'Timed out waiting for the application to stop.'
+    throw 'Timed out waiting for the application to stop. If java is still running under another account, end it as an administrator, or run the runner and the task as the same account.'
 }
 
 function Wait-Healthy {
