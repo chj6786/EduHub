@@ -2,14 +2,13 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '../shared/apiError';
-import { todayString } from '../shared/date';
-import { useCancelEnrollment } from './hooks/useCancelEnrollment';
-import { useMyEnrollments } from './hooks/useMyEnrollments';
+import { ApiError, todayString } from '@eduhub/ui';
+import { useCancelEnrollment } from '../hooks/useCancelEnrollment';
+import { useMyEnrollments } from '../hooks/useMyEnrollments';
 import MyEnrollmentsPage from './MyEnrollmentsPage';
 
-vi.mock('./hooks/useCancelEnrollment', () => ({ useCancelEnrollment: vi.fn() }));
-vi.mock('./hooks/useMyEnrollments', () => ({ useMyEnrollments: vi.fn() }));
+vi.mock('../hooks/useCancelEnrollment', () => ({ useCancelEnrollment: vi.fn() }));
+vi.mock('../hooks/useMyEnrollments', () => ({ useMyEnrollments: vi.fn() }));
 
 const reload = vi.fn();
 const cancelFn = vi.fn();

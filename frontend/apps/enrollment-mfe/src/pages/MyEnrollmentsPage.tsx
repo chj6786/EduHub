@@ -12,17 +12,19 @@ import {
 } from '@mui/material';
 import { useState } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
-import ConfirmDialog from '../shared/ConfirmDialog';
-import { toApiError } from '../shared/apiError';
-import { todayString } from '../shared/date';
-import { EmptyState } from '../shared/ui/EmptyState';
-import { PageHeader } from '../shared/ui/PageHeader';
-import { SessionDateBlock } from '../shared/ui/SessionDateBlock';
-import { StatusChip } from '../shared/ui/StatusChip';
-import { useCancelEnrollment } from './hooks/useCancelEnrollment';
-import { useMyEnrollments } from './hooks/useMyEnrollments';
-import type { EnrollmentStatusFilter } from './hooks/useMyEnrollments';
-import { ENROLLMENT_STATUS_LABELS, enrollmentErrorMessage, enrollmentStatusLabel, sessionStatusLabel } from './labels';
+import {
+  ConfirmDialog,
+  EmptyState,
+  PageHeader,
+  SessionDateBlock,
+  StatusChip,
+  toApiError,
+  todayString,
+} from '@eduhub/ui';
+import { useCancelEnrollment } from '../hooks/useCancelEnrollment';
+import { useMyEnrollments } from '../hooks/useMyEnrollments';
+import type { EnrollmentStatusFilter } from '../hooks/useMyEnrollments';
+import { ENROLLMENT_STATUS_LABELS, enrollmentErrorMessage, enrollmentStatusLabel, sessionStatusLabel } from '../labels';
 
 // 내 신청 내역 (FR-06, FR-07, UI-05 4절). 상태 필터는 URL 쿼리 ?status= 로 둔다(새로고침·공유해도 유지).
 

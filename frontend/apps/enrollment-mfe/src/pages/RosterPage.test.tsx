@@ -3,14 +3,13 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '../shared/apiError';
-import { todayString } from '../shared/date';
-import { useCompleteSession } from './hooks/useCompleteSession';
-import { useRoster } from './hooks/useRoster';
+import { ApiError, todayString } from '@eduhub/ui';
+import { useCompleteSession } from '../hooks/useCompleteSession';
+import { useRoster } from '../hooks/useRoster';
 import RosterPage from './RosterPage';
 
-vi.mock('./hooks/useRoster', () => ({ useRoster: vi.fn() }));
-vi.mock('./hooks/useCompleteSession', () => ({ useCompleteSession: vi.fn() }));
+vi.mock('../hooks/useRoster', () => ({ useRoster: vi.fn() }));
+vi.mock('../hooks/useCompleteSession', () => ({ useCompleteSession: vi.fn() }));
 
 const rosterMock = vi.mocked(useRoster);
 const reload = vi.fn();

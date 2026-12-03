@@ -1,7 +1,7 @@
 import type { EnrollmentResponse } from '@eduhub/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { enrollmentApi } from '../../api/enrollmentApi';
-import { ApiError, toApiError } from '../../shared/apiError';
+import { enrollmentApi } from '@eduhub/api-client';
+import { ApiError, toApiError } from '@eduhub/ui';
 
 export interface UseCancelEnrollmentResult {
   /** 취소 요청이 진행 중이면 true. */

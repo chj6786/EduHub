@@ -16,17 +16,19 @@ import {
 } from '@mui/material';
 import { useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
-import { toApiError } from '../shared/apiError';
-import ConfirmDialog from '../shared/ConfirmDialog';
-import { todayString } from '../shared/date';
-import { EmptyState } from '../shared/ui/EmptyState';
-import { PageHeader } from '../shared/ui/PageHeader';
-import { SectionHeader } from '../shared/ui/SectionHeader';
-import { SessionDateBlock } from '../shared/ui/SessionDateBlock';
-import { StatusChip } from '../shared/ui/StatusChip';
-import { useCompleteSession } from './hooks/useCompleteSession';
-import { useRoster } from './hooks/useRoster';
-import { completionFailureLabel, enrollmentErrorMessage, enrollmentStatusLabel, sessionStatusLabel } from './labels';
+import {
+  ConfirmDialog,
+  EmptyState,
+  PageHeader,
+  SectionHeader,
+  SessionDateBlock,
+  StatusChip,
+  toApiError,
+  todayString,
+} from '@eduhub/ui';
+import { useCompleteSession } from '../hooks/useCompleteSession';
+import { useRoster } from '../hooks/useRoster';
+import { completionFailureLabel, enrollmentErrorMessage, enrollmentStatusLabel, sessionStatusLabel } from '../labels';
 
 // 회차 명단·수료 처리 (FR-08, D-36, UI-05 4절, UI-07). 관리자 전용이며 실제 차단은 서버의 401·403이 한다(D-34).
 

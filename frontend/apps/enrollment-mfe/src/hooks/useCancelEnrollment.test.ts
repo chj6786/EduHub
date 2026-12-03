@@ -1,11 +1,12 @@
 import type { EnrollmentResponse } from '@eduhub/api-client';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { enrollmentApi } from '../../api/enrollmentApi';
-import { ApiError } from '../../shared/apiError';
+import { enrollmentApi } from '@eduhub/api-client';
+import { ApiError } from '@eduhub/ui';
 import { useCancelEnrollment } from './useCancelEnrollment';
 
-vi.mock('../../api/enrollmentApi', () => ({
+vi.mock('@eduhub/api-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@eduhub/api-client')>()),
   enrollmentApi: { cancel: vi.fn() },
 }));
 
