@@ -23,9 +23,7 @@ import { useSearchParams } from 'react-router-dom';
 import { CATEGORIES } from '../constants/categories';
 import { STATUS_LABELS } from '../constants/status';
 import { useCourses } from '../hooks/useCourses';
-import { EmptyState } from '../shared/ui/EmptyState';
-import { PageHeader } from '../shared/ui/PageHeader';
-import { StatusChip } from '../shared/ui/StatusChip';
+import { EmptyState, PageHeader, StatusChip } from '@eduhub/ui';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 

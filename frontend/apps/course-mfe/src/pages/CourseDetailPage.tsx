@@ -3,11 +3,7 @@ import { Alert, Box, Button, CircularProgress, Paper, SvgIcon, Typography } from
 import type { ReactNode } from 'react';
 import { STATUS_LABELS } from '../constants/status';
 import { useCourseDetail } from '../hooks/useCourseDetail';
-import { EmptyState } from '../shared/ui/EmptyState';
-import { PageHeader } from '../shared/ui/PageHeader';
-import { SectionHeader } from '../shared/ui/SectionHeader';
-import { SessionDateBlock } from '../shared/ui/SessionDateBlock';
-import { StatusChip } from '../shared/ui/StatusChip';
+import { EmptyState, PageHeader, SectionHeader, SessionDateBlock, StatusChip } from '@eduhub/ui';
 
 export interface CourseDetailPageProps {
   courseId: number;

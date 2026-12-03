@@ -13,7 +13,7 @@ import {
 } from '@mui/material';
 import { type FormEvent, useEffect, useState } from 'react';
 import { CATEGORIES } from '../../constants/categories';
-import { toApiError } from '../../shared/apiError';
+import { toApiError } from '@eduhub/ui';
 
 interface FormValues {
   title: string;

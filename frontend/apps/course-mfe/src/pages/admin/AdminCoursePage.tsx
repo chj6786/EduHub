@@ -16,7 +16,7 @@ import CourseFormDialog from '../../components/admin/CourseFormDialog';
 import CourseSessionPanel from '../../components/admin/CourseSessionPanel';
 import { CATEGORIES } from '../../constants/categories';
 import { useCourseAdminActions } from '../../hooks/useCourseAdminActions';
-import { PageHeader } from '../../shared/ui/PageHeader';
+import { PageHeader } from '@eduhub/ui';
 
 /**
  * 관리자 과정·회차 관리 화면 (FR-03). 목록에서 과정을 고르면 아래에 상세와 회차 관리가 열린다.
