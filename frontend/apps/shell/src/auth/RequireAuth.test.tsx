@@ -1,12 +1,14 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { authApi } from '../api/authApi';
-import { tokenStore } from '../api/tokenStore';
+import { authApi, tokenStore } from '@eduhub/api-client';
 import { AuthProvider } from './AuthContext';
 import { RequireAuth } from './RequireAuth';
 
-vi.mock('../api/authApi', () => ({ authApi: { login: vi.fn(), me: vi.fn() } }));
+vi.mock('@eduhub/api-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@eduhub/api-client')>()),
+  authApi: { login: vi.fn(), me: vi.fn() },
+}));
 
 function LoginProbe() {
   const loc = useLocation();

@@ -2,13 +2,14 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { authApi } from '../api/authApi';
-import { UNAUTHORIZED_EVENT } from '../api/http';
-import { tokenStore } from '../api/tokenStore';
+import { UNAUTHORIZED_EVENT, authApi, tokenStore } from '@eduhub/api-client';
 import { AuthProvider } from './AuthContext';
 import { LoginPage } from './LoginPage';
 
-vi.mock('../api/authApi', () => ({ authApi: { login: vi.fn(), me: vi.fn() } }));
+vi.mock('@eduhub/api-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@eduhub/api-client')>()),
+  authApi: { login: vi.fn(), me: vi.fn() },
+}));
 
 function EnrollmentsProbe() {
   const { search } = useLocation();

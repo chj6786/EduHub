@@ -15,7 +15,7 @@ export interface ConfirmDialogProps {
 }
 
 /** 되돌릴 수 없는 작업(종료) 전에 한 번 더 묻는다 (FR-03). */
-export default function ConfirmDialog({
+export function ConfirmDialog({
   open,
   title,
   message,

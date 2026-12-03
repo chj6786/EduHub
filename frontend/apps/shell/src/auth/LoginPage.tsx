@@ -2,7 +2,7 @@ import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/ma
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { toApiError } from '../shared/apiError';
+import { toApiError } from '@eduhub/ui';
 import { useAuth } from './useAuth';
 
 const DEFAULT_FROM = '/courses';

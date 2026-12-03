@@ -1,10 +1,8 @@
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { authApi } from '../api/authApi';
-import { UNAUTHORIZED_EVENT } from '../api/http';
-import { TOKEN_STORAGE_KEY, tokenStore } from '../api/tokenStore';
-import type { StoredUser } from '../api/tokenStore';
+import { TOKEN_STORAGE_KEY, UNAUTHORIZED_EVENT, authApi, tokenStore } from '@eduhub/api-client';
+import type { StoredUser } from '@eduhub/api-client';
 
 // 인증 상태 (D-32, D-33, D-34, NFR-03). Router 안에서 사용한다.
 export type AuthStatus = 'checking' | 'authenticated' | 'anonymous';
@@ -36,7 +34,7 @@ function toUser(u: StoredUser): AuthUser {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [initial] = useState(() => tokenStore.get());
+  const [initial] = useState(() => tokenStore.peek());
   const [user, setUser] = useState<AuthUser | null>(initial ? toUser(initial.user) : null);
   const [status, setStatus] = useState<AuthStatus>(initial ? 'checking' : 'anonymous');
   const [expired, setExpired] = useState(false);

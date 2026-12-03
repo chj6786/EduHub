@@ -1,15 +1,22 @@
 import { AppBar, Box, Button, Container, Toolbar, Typography } from '@mui/material';
-import { useState } from 'react';
+import { lazy, useState } from 'react';
 import { Link as RouterLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from './auth/useAuth';
 import { LoginPage } from './auth/LoginPage';
 import { RequireAuth } from './auth/RequireAuth';
-import { EnrollButton, EnrollmentStatusProvider } from './enrollment/EnrollButton';
-import MyEnrollmentsPage from './enrollment/MyEnrollmentsPage';
-import RosterPage from './enrollment/RosterPage';
-import CourseDetailPage from './pages/CourseDetailPage';
-import CourseListPage from './pages/CourseListPage';
-import AdminCoursePage from './pages/admin/AdminCoursePage';
+import { Remote } from './RemoteBoundary';
+
+// 업무 화면은 remote에서 지연 로드한다 (NFR-07, D-37). shell에는 두지 않는다.
+const CourseListPage = lazy(() => import('courseMfe/CourseListPage'));
+const CourseDetailPage = lazy(() => import('courseMfe/CourseDetailPage'));
+const AdminCoursePage = lazy(() => import('courseMfe/AdminCoursePage'));
+const MyEnrollmentsPage = lazy(() => import('enrollmentMfe/MyEnrollmentsPage'));
+const RosterPage = lazy(() => import('enrollmentMfe/RosterPage'));
+// 이 모듈은 이름 있는 export 둘을 낸다. React.lazy는 default가 필요해서 각각 감싼다.
+const EnrollButton = lazy(() => import('enrollmentMfe/EnrollButton').then((m) => ({ default: m.EnrollButton })));
+const EnrollmentStatusProvider = lazy(() =>
+  import('enrollmentMfe/EnrollButton').then((m) => ({ default: m.EnrollmentStatusProvider })),
+);
 
 // 화면 이동은 react-router가 맡는다 (D-31).
 
@@ -149,7 +156,11 @@ function TopBar() {
 
 function CourseListRoute() {
   const navigate = useNavigate();
-  return <CourseListPage onSelectCourse={(id) => navigate(`/courses/${id}`)} />;
+  return (
+    <Remote>
+      <CourseListPage onSelectCourse={(id) => navigate(`/courses/${id}`)} />
+    </Remote>
+  );
 }
 
 function CourseDetailRoute() {
@@ -164,23 +175,25 @@ function CourseDetailRoute() {
   const handleBack = () => (location.key === 'default' ? navigate('/courses') : navigate(-1));
   // 신청 버튼은 enrollment/ 소관이라 슬롯으로 꽂는다. 내 신청 내역은 Provider가 한 번만 조회한다 (D-31).
   return (
-    <EnrollmentStatusProvider onEnrolled={() => setReloadKey((k) => k + 1)}>
-      <CourseDetailPage
-        courseId={id}
-        onBack={handleBack}
-        reloadKey={reloadKey}
-        renderSessionAction={(session, course) =>
-          session.id === undefined ? null : (
-            <EnrollButton
-              sessionId={session.id}
-              startDate={session.startDate ?? ''}
-              sessionStatus={session.status ?? ''}
-              courseStatus={course.status ?? ''}
-            />
-          )
-        }
-      />
-    </EnrollmentStatusProvider>
+    <Remote>
+      <EnrollmentStatusProvider onEnrolled={() => setReloadKey((k) => k + 1)}>
+        <CourseDetailPage
+          courseId={id}
+          onBack={handleBack}
+          reloadKey={reloadKey}
+          renderSessionAction={(session, course) =>
+            session.id === undefined ? null : (
+              <EnrollButton
+                sessionId={session.id}
+                startDate={session.startDate ?? ''}
+                sessionStatus={session.status ?? ''}
+                courseStatus={course.status ?? ''}
+              />
+            )
+          }
+        />
+      </EnrollmentStatusProvider>
+    </Remote>
   );
 }
 
@@ -211,7 +224,9 @@ export default function App() {
             path="/my/enrollments"
             element={
               <RequireAuth>
-                <MyEnrollmentsPage />
+                <Remote>
+                  <MyEnrollmentsPage />
+                </Remote>
               </RequireAuth>
             }
           />
@@ -220,7 +235,9 @@ export default function App() {
             path="/admin"
             element={
               <RequireAuth admin>
-                <AdminCoursePage />
+                <Remote>
+                  <AdminCoursePage />
+                </Remote>
               </RequireAuth>
             }
           />
@@ -229,7 +246,9 @@ export default function App() {
             path="/admin/sessions/:sessionId/roster"
             element={
               <RequireAuth admin>
-                <RosterPage />
+                <Remote>
+                  <RosterPage />
+                </Remote>
               </RequireAuth>
             }
           />

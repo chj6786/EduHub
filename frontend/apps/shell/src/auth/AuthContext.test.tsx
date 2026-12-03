@@ -1,13 +1,14 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { authApi } from '../api/authApi';
-import { UNAUTHORIZED_EVENT } from '../api/http';
-import { TOKEN_STORAGE_KEY, tokenStore } from '../api/tokenStore';
+import { TOKEN_STORAGE_KEY, UNAUTHORIZED_EVENT, authApi, tokenStore } from '@eduhub/api-client';
 import { AuthProvider } from './AuthContext';
 import { useAuth } from './useAuth';
 
-vi.mock('../api/authApi', () => ({ authApi: { login: vi.fn(), me: vi.fn() } }));
+vi.mock('@eduhub/api-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@eduhub/api-client')>()),
+  authApi: { login: vi.fn(), me: vi.fn() },
+}));
 
 function Probe() {
   const { status, user, expired, logout } = useAuth();
