@@ -1,0 +1,6 @@
+org.springframework.boot.autoconfigure.EnableAutoConfiguration=\
+com.example.corp.common.autoconfigure.CorpCommonAutoConfiguration
+
+# @WebMvcTest 슬라이스에도 CurrentUser 리졸버와 예외 처리기를 올린다.
+org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureWebMvc=\
+com.example.corp.common.autoconfigure.CorpCommonAutoConfiguration

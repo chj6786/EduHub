@@ -1,7 +1,10 @@
 package com.example.eduhub.course.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.LocalDate;
+import javax.persistence.PersistenceException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
@@ -32,5 +35,25 @@ class CourseRepositoryTest {
     assertThat(found.getCategory()).isEqualTo("개발");
     assertThat(found.getDescription()).isEqualTo("엔티티와 영속성 컨텍스트");
     assertThat(found.getStatus()).isEqualTo(CourseStatus.OPEN);
+  }
+
+  /** FR-04: confirmed_count가 정원을 넘으면 CHECK 제약(ck_course_session_confirmed_count)이 막는다. */
+  @Test
+  void confirmedCountAboveCapacity_violatesCheckConstraint() {
+    Course course = entityManager.persist(new Course("JPA 기초", "개발", "설명"));
+    CourseSession session =
+        entityManager.persist(new CourseSession(course, LocalDate.now().plusDays(7), "강의실 A", 2));
+    entityManager.flush();
+
+    assertThatThrownBy(
+            () ->
+                entityManager
+                    .getEntityManager()
+                    .createNativeQuery(
+                        "UPDATE course_session SET confirmed_count = 3 WHERE id = ?1")
+                    .setParameter(1, session.getId())
+                    .executeUpdate())
+        .isInstanceOf(PersistenceException.class)
+        .hasStackTraceContaining("ck_course_session_confirmed_count");
   }
 }

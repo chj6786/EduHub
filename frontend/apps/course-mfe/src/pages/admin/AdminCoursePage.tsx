@@ -1,15 +1,14 @@
 import {
+  Box,
   Button,
-  Chip,
-  Container,
   FormControl,
   InputLabel,
   MenuItem,
+  Paper,
   Select,
   Snackbar,
   Stack,
   TextField,
-  Typography,
 } from '@mui/material';
 import { type FormEvent, useState } from 'react';
 import AdminCourseTable from '../../components/admin/AdminCourseTable';
@@ -17,10 +16,10 @@ import CourseFormDialog from '../../components/admin/CourseFormDialog';
 import CourseSessionPanel from '../../components/admin/CourseSessionPanel';
 import { CATEGORIES } from '../../constants/categories';
 import { useCourseAdminActions } from '../../hooks/useCourseAdminActions';
+import { PageHeader } from '../../shared/ui/PageHeader';
 
 /**
  * 관리자 과정·회차 관리 화면 (FR-03). 목록에서 과정을 고르면 아래에 상세와 회차 관리가 열린다.
- * TODO(NFR-03): 인증이 생기면 관리자만 들어오게 막는다. 지금은 권한 검사가 없다(D-01).
  */
 export default function AdminCoursePage() {
   const [keywordInput, setKeywordInput] = useState('');
@@ -44,74 +43,71 @@ export default function AdminCoursePage() {
   };
 
   return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1 }}>
-        <Typography variant="h5" component="h1" sx={{ flex: 1 }}>
-          과정 관리
-        </Typography>
-        <Button variant="contained" onClick={() => setCreateOpen(true)}>
-          과정 등록
-        </Button>
-      </Stack>
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 2 }}>
-        <Chip size="small" label="관리자" color="primary" variant="outlined" />
-        <Typography variant="caption" color="text.secondary">
-          권한 검사는 로그인 기능이 생기면 적용됩니다.
-        </Typography>
-      </Stack>
-
-      <Stack
-        component="form"
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={2}
-        sx={{ mb: 2 }}
-        onSubmit={handleSearch}
-      >
-        <TextField
-          label="과정명"
-          size="small"
-          value={keywordInput}
-          onChange={(e) => setKeywordInput(e.target.value)}
-          sx={{ flex: 1 }}
-        />
-        <FormControl size="small" sx={{ minWidth: 140 }}>
-          <InputLabel id="admin-category-label">분류</InputLabel>
-          <Select
-            labelId="admin-category-label"
-            label="분류"
-            value={category}
-            onChange={(e) => {
-              setCategory(e.target.value);
-              setPage(0);
-            }}
-          >
-            <MenuItem value="">전체</MenuItem>
-            {CATEGORIES.map((c) => (
-              <MenuItem key={c} value={c}>
-                {c}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
-        <Button type="submit" variant="outlined">
-          검색
-        </Button>
-      </Stack>
-
-      <AdminCourseTable
-        refreshKey={listVersion}
-        keyword={keyword}
-        category={category}
-        page={page}
-        size={size}
-        selectedId={selectedId}
-        onSelect={setSelectedId}
-        onPageChange={setPage}
-        onSizeChange={(newSize) => {
-          setSize(newSize);
-          setPage(0);
-        }}
+    <Box>
+      <PageHeader
+        title="과정 관리"
+        description="과정을 등록하고 회차를 열어 수강자를 관리합니다."
+        actions={
+          <Button variant="contained" onClick={() => setCreateOpen(true)}>
+            과정 등록
+          </Button>
+        }
       />
+
+      <Paper variant="outlined">
+        <Stack
+          component="form"
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={2}
+          sx={{ p: 2, borderBottom: 1, borderColor: 'divider' }}
+          onSubmit={handleSearch}
+        >
+          <TextField
+            label="과정명"
+            size="small"
+            value={keywordInput}
+            onChange={(e) => setKeywordInput(e.target.value)}
+            sx={{ flex: 1 }}
+          />
+          <FormControl size="small" sx={{ minWidth: 140 }}>
+            <InputLabel id="admin-category-label">분류</InputLabel>
+            <Select
+              labelId="admin-category-label"
+              label="분류"
+              value={category}
+              onChange={(e) => {
+                setCategory(e.target.value);
+                setPage(0);
+              }}
+            >
+              <MenuItem value="">전체</MenuItem>
+              {CATEGORIES.map((c) => (
+                <MenuItem key={c} value={c}>
+                  {c}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+          <Button type="submit" variant="outlined">
+            검색
+          </Button>
+        </Stack>
+
+        <AdminCourseTable
+          refreshKey={listVersion}
+          keyword={keyword}
+          category={category}
+          page={page}
+          size={size}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          onPageChange={setPage}
+          onSizeChange={(newSize) => {
+            setSize(newSize);
+            setPage(0);
+          }}
+        />
+      </Paper>
 
       {selectedId !== null && (
         <Stack sx={{ mt: 3 }}>
@@ -149,6 +145,6 @@ export default function AdminCoursePage() {
         message={notice}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       />
-    </Container>
+    </Box>
   );
 }

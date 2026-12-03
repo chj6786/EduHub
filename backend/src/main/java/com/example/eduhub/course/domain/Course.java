@@ -1,6 +1,6 @@
 package com.example.eduhub.course.domain;
 
-import com.example.eduhub.common.error.ConflictException;
+import com.example.corp.common.error.BizException;
 import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.EnumType;
@@ -61,7 +61,7 @@ public class Course {
   /** 종료된 과정이면 COURSE_CLOSED(409). 수정과 회차 등록 전에 확인한다 (FR-03). */
   public void ensureOpen() {
     if (isClosed()) {
-      throw new ConflictException("COURSE_CLOSED", "종료된 과정입니다. id=" + id);
+      throw new BizException(CourseErrorCode.COURSE_CLOSED, "종료된 과정입니다. id=" + id);
     }
   }
 

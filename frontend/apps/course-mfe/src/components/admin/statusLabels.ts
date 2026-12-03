@@ -3,3 +3,8 @@ export const STATUS_LABELS: Record<string, string> = {
   OPEN: '운영중',
   CLOSED: '종료',
 };
+
+/** 운영중은 open, 종료는 muted (UI-07). */
+export function statusTone(status?: string): 'open' | 'muted' {
+  return status === 'OPEN' ? 'open' : 'muted';
+}

@@ -48,3 +48,15 @@
 ## OpenAPI 규칙
 
 - 모든 API는 OpenAPI 문서를 갖는다(`@Tag`, `@Operation`). 프론트 클라이언트는 이 스펙에서 생성한다(NFR-04).
+
+## 사내 공통 모듈 corp-common (필수)
+
+`libs/corp-common`을 composite build(`includeBuild`)로 쓴다. 자동 구성이라 의존성만으로 동작한다(OPS-07).
+
+- 오류는 `throw new BizException(XxxErrorCode.CODE[, message])`로 던진다. ErrorCode는 도메인별 enum이다(`CourseErrorCode`, `EnrollmentErrorCode`, `AuthErrorCode`, 공통 `GeneralErrorCode`). `RuntimeException`·`IllegalStateException` 등을 직접 던지지 않는다.
+- 새 code는 `도메인_의미` 형식이다. 기존 code는 프론트 호환을 위해 유지한다(상수 이름 = 응답 code 문자열).
+- 현재 사용자는 컨트롤러 파라미터 `CurrentUser user`(`com.example.corp.common.auth`)로만 얻는다. `@AuthenticationPrincipal Jwt`를 쓰지 않는다.
+- 응답은 기존 DTO 그대로 둔다. `ApiResponse` 감싸기는 하지 않는다(OPS-07 결정). 오류 응답은 `GlobalExceptionHandler`의 `ErrorResponse{code,message,fieldErrors}`다.
+- corp-common에 없는 API를 추측하지 않는다. `libs/corp-common` 소스나 `.claude/skills/corp-api/`를 확인한다.
+- 아키텍처 규칙은 `CorpRulesTest`(ArchUnit)에 있다. 규칙을 약하게 만들지 않는다.
+- corp-common 자체 테스트: `cd libs/corp-common && ../../backend/gradlew test`.

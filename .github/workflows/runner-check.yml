@@ -1,0 +1,18 @@
+# self-hosted runner 연결 확인용 수동 워크플로 (OPS-07)
+name: runner-check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: [self-hosted, windows, eduhub-staging]
+    steps:
+      - name: Java 버전과 실행 계정 확인
+        shell: powershell
+        run: |
+          java -version
+          Write-Output "USERNAME=$env:USERNAME"

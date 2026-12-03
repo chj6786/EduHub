@@ -15,6 +15,12 @@ spring:
       # 스키마는 Flyway 마이그레이션으로만 바꾼다. Hibernate는 엔티티와 일치하는지 검사만 한다.
       ddl-auto: validate
 
+eduhub:
+  jwt:
+    # NFR-03, D-10: HS256 비밀키는 기본값 없이 환경 변수(.env)로만 받는다. UTF-8 32바이트 이상.
+    secret: ${EDUHUB_JWT_SECRET}
+    expires-in: 60m
+
 springdoc:
   api-docs:
     path: /v3/api-docs

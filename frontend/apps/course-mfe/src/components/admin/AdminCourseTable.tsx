@@ -1,7 +1,6 @@
 import {
   Alert,
   Box,
-  Chip,
   CircularProgress,
   Table,
   TableBody,
@@ -12,7 +11,8 @@ import {
   TableRow,
 } from '@mui/material';
 import { useCourses } from '../../hooks/useCourses';
-import { STATUS_LABELS } from './statusLabels';
+import { StatusChip } from '../../shared/ui/StatusChip';
+import { STATUS_LABELS, statusTone } from './statusLabels';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
@@ -82,16 +82,21 @@ export default function AdminCourseTable({
                 hover
                 selected={course.id === selectedId}
                 onClick={() => onSelect(course.id!)}
-                sx={{ cursor: 'pointer' }}
+                sx={{
+                  cursor: 'pointer',
+                  '&.Mui-selected, &.Mui-selected:hover': {
+                    bgcolor: 'primary.light',
+                    boxShadow: (theme) => `inset 3px 0 0 ${theme.palette.primary.main}`,
+                  },
+                }}
               >
                 <TableCell>{course.id}</TableCell>
                 <TableCell>{course.title}</TableCell>
                 <TableCell>{course.category}</TableCell>
                 <TableCell>
-                  <Chip
-                    size="small"
-                    label={STATUS_LABELS[course.status ?? ''] ?? course.status}
-                    color={course.status === 'OPEN' ? 'success' : 'default'}
+                  <StatusChip
+                    tone={statusTone(course.status)}
+                    label={STATUS_LABELS[course.status ?? ''] ?? course.status ?? ''}
                   />
                 </TableCell>
               </TableRow>

@@ -1,0 +1,52 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { tokenStore } from './tokenStore';
+
+const user = { id: 1, employeeNo: 'E001', name: '홍길동', role: 'USER' };
+
+describe('tokenStore', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('저장한 세션을 그대로 돌려준다', () => {
+    tokenStore.save({ accessToken: 'tok', expiresIn: 60, user }, 1000);
+    expect(tokenStore.get(2000)).toEqual({ accessToken: 'tok', user });
+  });
+
+  it('만료 시각이 지나면 null이고 저장값을 지운다', () => {
+    tokenStore.save({ accessToken: 'tok', expiresIn: 60, user }, 1000);
+    expect(tokenStore.get(1000 + 60_000)).toBeNull();
+    expect(localStorage.getItem('eduhub.accessToken')).toBeNull();
+    expect(localStorage.getItem('eduhub.user')).toBeNull();
+  });
+
+  it('손상된 JSON이면 null이고 지운다', () => {
+    tokenStore.save({ accessToken: 'tok', expiresIn: 60, user }, 1000);
+    localStorage.setItem('eduhub.user', '{broken');
+    expect(tokenStore.get(2000)).toBeNull();
+    expect(localStorage.getItem('eduhub.accessToken')).toBeNull();
+  });
+
+  it('clear는 모두 지운다', () => {
+    tokenStore.save({ accessToken: 'tok', expiresIn: 60, user }, 1000);
+    tokenStore.clear();
+    expect(tokenStore.get(2000)).toBeNull();
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('토큰만 남은 경우(일부 키 누락)는 null이고 지운다', () => {
+    localStorage.setItem('eduhub.accessToken', 'tok');
+    expect(tokenStore.get(2000)).toBeNull();
+    expect(localStorage.getItem('eduhub.accessToken')).toBeNull();
+  });
+
+  it('expiresAt이 숫자가 아니면 null이고 지운다', () => {
+    tokenStore.save({ accessToken: 'tok', expiresIn: 60, user }, 1000);
+    localStorage.setItem('eduhub.expiresAt', 'abc');
+    expect(tokenStore.get(2000)).toBeNull();
+    expect(localStorage.getItem('eduhub.user')).toBeNull();
+  });
+
+  it('user에서 id, employeeNo, name, role만 저장한다', () => {
+    tokenStore.save({ accessToken: 'tok', expiresIn: 60, user: { ...user, extra: 'x' } as typeof user }, 1000);
+    expect(tokenStore.get(2000)?.user).toEqual(user);
+  });
+});

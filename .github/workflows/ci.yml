@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # main 보호 규칙의 필수 체크 이름: backend, frontend
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          # CI 전용 더미 값. 진짜 비밀이 아니며 일회용 컨테이너에서만 쓴다.
+          POSTGRES_DB: eduhub_test
+          POSTGRES_USER: eduhub
+          POSTGRES_PASSWORD: eduhub
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U eduhub -d eduhub_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      TEST_DB_URL: jdbc:postgresql://localhost:5432/eduhub_test
+      TEST_DB_USERNAME: eduhub
+      # CI 전용 더미 값(일회용 컨테이너)
+      TEST_DB_PASSWORD: eduhub
+      # CI 전용 더미 값. 테스트 컨텍스트 기동에만 쓰며 UTF-8 32바이트 이상이다(NFR-03).
+      EDUHUB_JWT_SECRET: ci-only-dummy-jwt-secret-0123456789-abcdef
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-java@v4.7.1
+        with:
+          distribution: temurin
+          java-version: '8'
+          cache: gradle
+      - name: gradlew 실행 권한
+        run: chmod +x gradlew
+      - name: 포맷 검사와 테스트
+        run: ./gradlew spotlessCheck test --no-daemon
+      - name: 테스트 보고서 업로드
+        if: failure()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: backend-test-report
+          path: backend/build/reports/tests/test
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run build -w apps/course-mfe

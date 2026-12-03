@@ -30,13 +30,12 @@ public class SessionResponse {
   }
 
   static SessionResponse from(CourseSession session) {
-    // 수강 신청(3주차) 전이라 남은 자리는 정원과 같다.
     return new SessionResponse(
         session.getId(),
         session.getStartDate(),
         session.getPlace(),
         session.getCapacity(),
-        session.getCapacity(),
+        session.getRemainingSeats(),
         session.getStatus());
   }
 

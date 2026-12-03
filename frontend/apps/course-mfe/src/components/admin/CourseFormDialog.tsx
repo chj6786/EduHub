@@ -13,7 +13,7 @@ import {
 } from '@mui/material';
 import { type FormEvent, useEffect, useState } from 'react';
 import { CATEGORIES } from '../../constants/categories';
-import { toApiError } from '../../utils/apiError';
+import { toApiError } from '../../shared/apiError';
 
 interface FormValues {
   title: string;
@@ -98,9 +98,11 @@ export default function CourseFormDialog({ open, mode, initialValues, onSubmit, 
   return (
     <Dialog open={open} onClose={submitting ? undefined : onClose} maxWidth="sm" fullWidth>
       <Box component="form" noValidate onSubmit={handleSubmit}>
-        <DialogTitle>{mode === 'create' ? '과정 등록' : '과정 수정'}</DialogTitle>
+        <DialogTitle component="h2" variant="h5">
+          {mode === 'create' ? '과정 등록' : '과정 수정'}
+        </DialogTitle>
         <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
+          <Stack spacing={2.5} sx={{ pt: 1 }}>
             {formError && <Alert severity="error">{formError}</Alert>}
             <TextField
               label="과정명"
@@ -137,7 +139,7 @@ export default function CourseFormDialog({ open, mode, initialValues, onSubmit, 
             />
           </Stack>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ px: 3, pb: 2.5 }}>
           <Button onClick={onClose} disabled={submitting}>
             취소
           </Button>

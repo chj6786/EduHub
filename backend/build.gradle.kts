@@ -23,11 +23,16 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
+    implementation("org.springframework.boot:spring-boot-starter-security")
+    implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
     implementation("org.flywaydb:flyway-core")
     implementation("org.springdoc:springdoc-openapi-ui:1.8.0")
+    implementation("com.example.corp:corp-common:1.0.0")
     runtimeOnly("org.postgresql:postgresql")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("org.springframework.security:spring-security-test")
+    testImplementation("com.tngtech.archunit:archunit-junit5:1.3.0")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
@@ -39,6 +44,9 @@ tasks.withType<JavaCompile> {
 tasks.withType<Test> {
     useJUnitPlatform()
     systemProperty("spring.profiles.active", "test")
+    // 캐시된 테스트 컨텍스트마다 Hikari 풀(기본 10개)이 열려 있어, 컨텍스트가 많으면
+    // bootRun과 함께 PostgreSQL max_connections(기본 100)를 넘긴다. 오래된 컨텍스트를 닫아 연결 수를 묶는다.
+    systemProperty("spring.test.context.cache.maxSize", "4")
     jvmArgs("-Dfile.encoding=UTF-8")
 }
 

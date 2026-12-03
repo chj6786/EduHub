@@ -11,8 +11,18 @@ export default defineConfig({
       '/api': 'http://localhost:8080',
     },
   },
+  // 빌드 결과를 3001에서 서빙할 때(E2E)도 같은 프록시를 쓴다.
+  preview: {
+    port: 3001,
+    strictPort: true,
+    proxy: {
+      '/api': 'http://localhost:8080',
+    },
+  },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // user.type과 MUI Select를 쓰는 테스트가 병렬 실행에서 기본 5초를 넘길 때가 있다.
+    testTimeout: 15000,
   },
 });
