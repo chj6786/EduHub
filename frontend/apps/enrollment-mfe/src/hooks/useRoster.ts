@@ -1,7 +1,7 @@
 import type { RosterResponse } from '@eduhub/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { enrollmentAdminApi } from '../../api/enrollmentAdminApi';
-import { ApiError, toApiError } from '../../shared/apiError';
+import { enrollmentAdminApi } from '@eduhub/api-client';
+import { ApiError, toApiError } from '@eduhub/ui';
 
 export interface UseRosterResult {
   /** 회차 명단. 아직 받지 못했거나 실패했으면 null. */

@@ -3,12 +3,10 @@ import { Box, Button, Stack, Typography } from '@mui/material';
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
-import { useAuth } from '../auth/useAuth';
-import { todayString } from '../shared/date';
-import { StatusChip } from '../shared/ui/StatusChip';
-import { useEnroll } from './hooks/useEnroll';
-import { useMyEnrollments } from './hooks/useMyEnrollments';
-import { enrollmentErrorMessage } from './labels';
+import { StatusChip, todayString, useSessionUser } from '@eduhub/ui';
+import { useEnroll } from '../hooks/useEnroll';
+import { useMyEnrollments } from '../hooks/useMyEnrollments';
+import { enrollmentErrorMessage } from '../labels';
 
 // 회차별 신청 버튼 (FR-04, FR-05, UI-05 4절).
 // 상세 화면에는 회차가 여러 개라서, 내 신청 내역은 Provider가 한 번만 조회해 버튼들이 나눠 쓴다.
@@ -29,7 +27,7 @@ export interface EnrollmentStatusProviderProps {
 
 /** 로그인했을 때만 내 신청 내역을 한 번 조회해 하위 EnrollButton에 나눠 준다. */
 export function EnrollmentStatusProvider({ children, onEnrolled }: EnrollmentStatusProviderProps) {
-  const { user } = useAuth();
+  const user = useSessionUser();
   const { data, loading, reload } = useMyEnrollments(undefined, { enabled: !!user });
   const onEnrolledRef = useRef(onEnrolled);
   onEnrolledRef.current = onEnrolled;
@@ -74,7 +72,7 @@ export function EnrollButton({ sessionId, startDate, sessionStatus, courseStatus
   const ctx = useContext(EnrollmentStatusContext);
   if (!ctx) throw new Error('EnrollButton은 EnrollmentStatusProvider 안에서만 사용할 수 있습니다.');
 
-  const { user } = useAuth();
+  const user = useSessionUser();
   const location = useLocation();
   const { pending, error, enroll } = useEnroll();
   const [success, setSuccess] = useState<string | null>(null);

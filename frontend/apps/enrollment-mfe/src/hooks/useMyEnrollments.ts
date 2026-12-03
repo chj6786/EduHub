@@ -1,8 +1,7 @@
 import type { MyEnrollmentResponse } from '@eduhub/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { enrollmentApi } from '../../api/enrollmentApi';
-import { useAuth } from '../../auth/useAuth';
-import { ApiError, toApiError } from '../../shared/apiError';
+import { enrollmentApi } from '@eduhub/api-client';
+import { ApiError, toApiError, useSessionUser } from '@eduhub/ui';
 
 export type EnrollmentStatusFilter = 'CONFIRMED' | 'WAITING' | 'CANCELLED' | 'COMPLETED';
 
@@ -25,7 +24,7 @@ export function useMyEnrollments(
   options: UseMyEnrollmentsOptions = {},
 ): UseMyEnrollmentsResult {
   const enabled = options.enabled ?? true;
-  const { user } = useAuth();
+  const user = useSessionUser();
   const userId = user?.id ?? null;
   // 어느 사용자의 값인지 userId와 함께 저장한다. 반환할 때 현재 사용자와 다르면 걸러 낸다(D-31, 다른 사용자 내역 노출 방지).
   const [data, setData] = useState<{ userId: typeof userId; value: MyEnrollmentResponse[] } | null>(null);

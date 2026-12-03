@@ -1,7 +1,7 @@
 import type { CompletionResult } from '@eduhub/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { enrollmentAdminApi } from '../../api/enrollmentAdminApi';
-import { ApiError, toApiError } from '../../shared/apiError';
+import { enrollmentAdminApi } from '@eduhub/api-client';
+import { ApiError, toApiError } from '@eduhub/ui';
 
 export interface UseCompleteSessionResult {
   /** 수료 처리 요청이 진행 중이면 true. */

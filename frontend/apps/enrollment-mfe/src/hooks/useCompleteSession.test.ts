@@ -1,11 +1,12 @@
 import type { CompletionResult } from '@eduhub/api-client';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { enrollmentAdminApi } from '../../api/enrollmentAdminApi';
-import { ApiError } from '../../shared/apiError';
+import { enrollmentAdminApi } from '@eduhub/api-client';
+import { ApiError } from '@eduhub/ui';
 import { useCompleteSession } from './useCompleteSession';
 
-vi.mock('../../api/enrollmentAdminApi', () => ({
+vi.mock('@eduhub/api-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@eduhub/api-client')>()),
   enrollmentAdminApi: { complete: vi.fn() },
 }));
 

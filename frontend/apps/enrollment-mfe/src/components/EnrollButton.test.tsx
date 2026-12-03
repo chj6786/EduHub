@@ -2,16 +2,14 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useAuth } from '../auth/useAuth';
-import { ApiError } from '../shared/apiError';
-import { todayString } from '../shared/date';
+import { tokenStore } from '@eduhub/api-client';
+import { ApiError, todayString } from '@eduhub/ui';
 import { EnrollButton, EnrollmentStatusProvider } from './EnrollButton';
-import { useEnroll } from './hooks/useEnroll';
-import { useMyEnrollments } from './hooks/useMyEnrollments';
+import { useEnroll } from '../hooks/useEnroll';
+import { useMyEnrollments } from '../hooks/useMyEnrollments';
 
-vi.mock('../auth/useAuth', () => ({ useAuth: vi.fn() }));
-vi.mock('./hooks/useEnroll', () => ({ useEnroll: vi.fn() }));
-vi.mock('./hooks/useMyEnrollments', () => ({ useMyEnrollments: vi.fn() }));
+vi.mock('../hooks/useEnroll', () => ({ useEnroll: vi.fn() }));
+vi.mock('../hooks/useMyEnrollments', () => ({ useMyEnrollments: vi.fn() }));
 
 const FUTURE = '2099-01-01';
 const reload = vi.fn();
@@ -34,12 +32,16 @@ function setup(props: Partial<React.ComponentProps<typeof EnrollButton>> = {}, u
 }
 
 function login(loggedIn: boolean) {
-  vi.mocked(useAuth).mockReturnValue({
-    user: loggedIn ? { id: 1, employeeNo: 'E1001', name: '김사원', role: 'USER' } : null,
-    status: loggedIn ? 'authenticated' : 'anonymous',
-    expired: false,
-    login: vi.fn(),
-    logout: vi.fn(),
+  act(() => {
+    if (loggedIn) {
+      tokenStore.save({
+        accessToken: 't',
+        expiresIn: 3600,
+        user: { id: 1, employeeNo: 'E1001', name: '김사원', role: 'USER' },
+      });
+    } else {
+      tokenStore.clear();
+    }
   });
 }
 
@@ -49,6 +51,7 @@ function items(data: Array<Record<string, unknown>>, loading = false) {
 
 describe('EnrollButton', () => {
   beforeEach(() => {
+    localStorage.clear();
     reload.mockReset();
     enrollFn.mockReset();
     vi.mocked(useMyEnrollments).mockReset();

@@ -1,19 +1,23 @@
 import type { MyEnrollmentResponse } from '@eduhub/api-client';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { enrollmentApi } from '../../api/enrollmentApi';
-import { useAuth } from '../../auth/useAuth';
-import { ApiError } from '../../shared/apiError';
+import { enrollmentApi, tokenStore } from '@eduhub/api-client';
+import { ApiError } from '@eduhub/ui';
 import { useMyEnrollments } from './useMyEnrollments';
 
-vi.mock('../../api/enrollmentApi', () => ({
+vi.mock('@eduhub/api-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@eduhub/api-client')>()),
   enrollmentApi: { myEnrollments: vi.fn() },
 }));
 
-vi.mock('../../auth/useAuth', () => ({ useAuth: vi.fn() }));
-
-const authMock = vi.mocked(useAuth);
-const setUser = (id: number) => authMock.mockReturnValue({ user: { id } } as ReturnType<typeof useAuth>);
+const setUser = (id: number) =>
+  act(() => {
+    tokenStore.save({
+      accessToken: 't',
+      expiresIn: 3600,
+      user: { id, employeeNo: 'E' + id, name: '사용자' + id, role: 'USER' },
+    });
+  });
 
 const listMock = vi.mocked(enrollmentApi.myEnrollments);
 type Res = Awaited<ReturnType<typeof enrollmentApi.myEnrollments>>;
@@ -29,6 +33,7 @@ const item = (id: number, status: MyEnrollmentResponse['status']): MyEnrollmentR
 describe('useMyEnrollments', () => {
   beforeEach(() => {
     listMock.mockReset();
+    localStorage.clear();
     setUser(1);
   });
 
