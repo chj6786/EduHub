@@ -1,7 +1,7 @@
 import type { CourseDetailResponse, CourseRequest, SessionRequest, SessionResponse } from '@eduhub/api-client';
 import { useCallback, useMemo, useState } from 'react';
 import { courseAdminApi } from '../api/courseAdminApi';
-import { toApiError } from '../shared/apiError';
+import { toApiError } from '@eduhub/ui';
 
 export interface CourseAdminActions {
   /** 요청이 하나라도 진행 중이면 true. 버튼을 막는 데 쓴다. */

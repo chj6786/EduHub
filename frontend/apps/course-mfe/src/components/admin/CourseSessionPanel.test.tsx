@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAdminCourseDetail } from '../../hooks/useAdminCourseDetail';
 import { type CourseAdminActions, useCourseAdminActions } from '../../hooks/useCourseAdminActions';
-import { ApiError } from '../../shared/apiError';
+import { ApiError } from '@eduhub/ui';
 import CourseSessionPanel from './CourseSessionPanel';
 
 vi.mock('../../hooks/useAdminCourseDetail', () => ({ useAdminCourseDetail: vi.fn() }));
