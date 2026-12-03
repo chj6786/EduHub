@@ -74,4 +74,5 @@ jobs:
       - run: npm ci
       - run: npm run format:check
       - run: npm test
-      - run: npm run build -w apps/course-mfe
+      # 세 앱(shell, course-mfe, enrollment-mfe) 모두 빌드한다 (D-37)
+      - run: npm run build

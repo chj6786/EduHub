@@ -7,10 +7,14 @@
   ],
   "scripts": {
     "generate:api": "npm run generate:api -w packages/api-client",
+    "dev:shell": "npm run dev -w apps/shell",
     "dev:course": "npm run dev -w apps/course-mfe",
+    "dev:enrollment": "npm run dev -w apps/enrollment-mfe",
+    "build": "npm run build -w apps/course-mfe -w apps/enrollment-mfe -w apps/shell",
+    "build:deploy": "npm run build:deploy -w apps/course-mfe -w apps/enrollment-mfe -w apps/shell",
     "test": "npm test --workspaces --if-present",
-    "format": "prettier --write \"apps/**/src/**/*.{ts,tsx}\"",
-    "format:check": "prettier --check \"apps/**/src/**/*.{ts,tsx}\""
+    "format": "prettier --write \"apps/**/src/**/*.{ts,tsx}\" \"packages/*/src/**/*.{ts,tsx}\" \"!packages/api-client/src/generated/**\"",
+    "format:check": "prettier --check \"apps/**/src/**/*.{ts,tsx}\" \"packages/*/src/**/*.{ts,tsx}\" \"!packages/api-client/src/generated/**\""
   },
   "devDependencies": {
     "prettier": "3.10.1"

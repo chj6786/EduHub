@@ -10,10 +10,10 @@ EduHub: 사내 교육과정 조회·수강 신청 시스템. 정원이 차면 �
 ## 디렉터리 지도
 
 - `backend/`: Spring Boot API (Java 8, Spring Boot 2.7). 규칙은 `backend/CLAUDE.md`
-- `frontend/`: React 18 + TypeScript, MUI, Axios, npm workspaces. 지금은 `apps/course-mfe` 하나(MFE 분리는 6회차 예정), 생성 클라이언트 `packages/api-client`. 규칙은 `frontend/CLAUDE.md`
+- `frontend/`: React 18 + TypeScript, MUI, Axios, npm workspaces. Module Federation으로 `apps/shell`(3000)·`apps/course-mfe`(3001)·`apps/enrollment-mfe`(3002), 공통 `packages/api-client`·`packages/ui`. 구조와 경계 규칙은 `frontend/CLAUDE.md`
 - `libs/corp-common/`: 사내 공통 모듈(오류·사용자). 사용법은 `corp-api` 스킬
 - `docs/`: 요구사항 `docs/requirements.md`, 설계 `docs/design/`, 계획 `docs/plans/`, 운영 런북 `docs/runbook.md`
-- `.github/workflows/`: CI(`ci.yml`, 필수 체크 `backend`·`frontend`), 스테이징 배포(`deploy-backend.yml`)
+- `.github/workflows/`: CI(`ci.yml`, 필수 체크 `backend`·`frontend`), 스테이징 배포(`deploy-backend.yml`, `deploy-frontend.yml`)
 - `.env.example`: 환경 변수 이름 목록. 실제 값은 저장소 루트 `.env`에 둔다
 
 ## 실행 명령
@@ -22,7 +22,7 @@ EduHub: 사내 교육과정 조회·수강 신청 시스템. 정원이 차면 �
 cd backend && ./gradlew test                      # 백엔드 테스트 (전체 명령은 backend/CLAUDE.md)
 cd backend && ./gradlew bootRun                   # 로컬 실행 (dev 프로필)
 cd frontend && npm test && npm run format:check   # 프론트 테스트·포맷
-cd frontend && npm run build -w apps/course-mfe   # 프론트 빌드
+cd frontend && npm run build                     # 프론트 빌드 (세 앱)
 ```
 
 ## 토큰 아끼기
