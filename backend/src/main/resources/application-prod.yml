@@ -1,0 +1,26 @@
+# 운영 프로필. 값은 운영 환경 변수로만 받는다. 코드·설정 파일·.env에 값을 쓰지 않는다 (NFR-03, NFR-06).
+# 접속 정보는 기본값 없이 받으므로 값이 없으면 기동이 실패한다.
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+# 운영에서는 API 문서를 노출하지 않는다.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+# 로그는 INFO. SQL 로그는 끈다(비밀·개인정보 노출 방지).
+logging:
+  level:
+    root: INFO
+    org.hibernate.SQL: "off"
+    org.hibernate.type.descriptor.sql.BasicBinder: "off"
+
+# 개발용 계정 기능은 운영에서 끈다.
+eduhub:
+  dev:
+    accounts-enabled: false

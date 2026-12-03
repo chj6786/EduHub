@@ -1,0 +1,122 @@
+# 스테이징 백엔드 배포 (OPS-07). main push 또는 수동 실행.
+name: deploy-backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'libs/**'
+      - 'scripts/deploy-backend.ps1'
+      - '.github/workflows/deploy-backend.yml'
+  workflow_dispatch:
+    inputs:
+      rollback:
+        description: '직전 버전으로 롤백(build 생략)'
+        type: boolean
+        default: false
+      version:
+        description: '배포할 기존 버전(releases에 있는 SHA 앞 12자, 선택)'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-backend-staging
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # rollback 또는 version 입력이 있으면 build를 건너뛴다.
+    if: ${{ github.event_name == 'push' || (inputs.rollback != true && inputs.version == '') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-java@v4.7.1
+        with:
+          distribution: temurin
+          java-version: '8'
+          cache: gradle
+      - name: bootJar
+        working-directory: backend
+        # 테스트는 CI 필수 체크(backend/frontend)가 맡는다. 여기서는 jar만 만든다.
+        run: ./gradlew bootJar -x test --no-daemon
+      - name: jar 이름 변경
+        shell: bash
+        run: |
+          set -e
+          SHORT="$(echo "${GITHUB_SHA}" | cut -c1-12)"
+          mkdir -p out
+          JAR="$(ls backend/build/libs/*.jar | grep -v plain | head -n 1)"
+          cp "$JAR" "out/eduhub-${SHORT}.jar"
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: backend-jar
+          path: out/eduhub-*.jar
+          retention-days: 30
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    if: ${{ always() && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    runs-on: [self-hosted, windows, eduhub-staging]
+    # 필수 승인자는 Environment 설정에서 사람이 지정한다.
+    environment: staging
+    # deploy does not wait for CI on purpose: the required PR checks (backend/frontend) gate main.
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          persist-credentials: false
+      - name: artifact 받기
+        if: ${{ needs.build.result == 'success' }}
+        uses: actions/download-artifact@v4.3.0
+        with:
+          name: backend-jar
+          path: artifact
+      - name: 배포
+        shell: powershell
+        env:
+          DB_URL: ${{ secrets.DB_URL }}
+          DB_USERNAME: ${{ secrets.DB_USERNAME }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          EDUHUB_JWT_SECRET: ${{ secrets.EDUHUB_JWT_SECRET }}
+          BACKEND_ROOT: ${{ vars.BACKEND_ROOT }}
+          APP_URL: ${{ vars.APP_URL }}
+          SERVICE_ACCOUNT: ${{ vars.SERVICE_ACCOUNT }}
+          IN_ROLLBACK: ${{ inputs.rollback }}
+          IN_VERSION: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:SERVICE_ACCOUNT) {
+            Write-Warning 'SERVICE_ACCOUNT is empty: only the runner account can read config. If the EduHubBackend task runs as another account, the app cannot read its config.'
+          }
+          if ($env:IN_ROLLBACK -eq 'true') {
+            & .\scripts\deploy-backend.ps1 -Root $env:BACKEND_ROOT -Rollback -ServiceAccount $env:SERVICE_ACCOUNT
+          } elseif ($env:IN_VERSION) {
+            & .\scripts\deploy-backend.ps1 -Root $env:BACKEND_ROOT -Version $env:IN_VERSION -ServiceAccount $env:SERVICE_ACCOUNT
+          } else {
+            $jar = (Get-ChildItem -Path artifact -Filter 'eduhub-*.jar' | Select-Object -First 1).FullName
+            if (-not $jar) { throw 'artifact jar not found' }
+            & .\scripts\deploy-backend.ps1 -Root $env:BACKEND_ROOT -Jar $jar -ServiceAccount $env:SERVICE_ACCOUNT
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: 스모크 확인
+        shell: powershell
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Test-Url($url, $check) {
+            for ($i = 1; $i -le 6; $i++) {
+              try {
+                $r = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 10
+                if (& $check $r) { Write-Output "OK: $url"; return }
+              } catch { Write-Output "retry ${i}: $url" }
+              Start-Sleep -Seconds 5
+            }
+            throw "smoke failed: $url"
+          }
+          Test-Url "$($env:APP_URL)/api/health" { param($r) $r.StatusCode -eq 200 -and $r.Content -match 'UP' }
+          Test-Url "$($env:APP_URL)/api/v1/courses" { param($r) $r.StatusCode -eq 200 }
