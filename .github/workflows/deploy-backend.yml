@@ -42,7 +42,10 @@ jobs:
       - name: bootJar
         working-directory: backend
         # 테스트는 CI 필수 체크(backend/frontend)가 맡는다. 여기서는 jar만 만든다.
-        run: ./gradlew bootJar -x test --no-daemon
+        # 실행 권한은 git에 기록되어 있지만(100755), Windows에서 다시 커밋되며 빠질 때를 대비해 한 번 더 준다.
+        run: |
+          chmod +x gradlew
+          ./gradlew bootJar -x test --no-daemon
       - name: jar 이름 변경
         shell: bash
         run: |
