@@ -52,3 +52,6 @@ ehthumbs.db
 
 # ===== Deployed web files (scripts/deploy-frontend) =====
 run/
+
+# ===== self-hosted runner folder (credential files are created here) =====
+actions-runner/

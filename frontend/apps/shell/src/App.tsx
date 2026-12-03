@@ -1,5 +1,6 @@
-import { AppBar, Box, Button, Container, Toolbar, Typography } from '@mui/material';
-import { lazy, useState } from 'react';
+import { AppBar, Box, Button, CircularProgress, Container, Toolbar, Typography } from '@mui/material';
+import { createContext, lazy, useContext, useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Link as RouterLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from './auth/useAuth';
 import { LoginPage } from './auth/LoginPage';
@@ -12,11 +13,7 @@ const CourseDetailPage = lazy(() => import('courseMfe/CourseDetailPage'));
 const AdminCoursePage = lazy(() => import('courseMfe/AdminCoursePage'));
 const MyEnrollmentsPage = lazy(() => import('enrollmentMfe/MyEnrollmentsPage'));
 const RosterPage = lazy(() => import('enrollmentMfe/RosterPage'));
-// 이 모듈은 이름 있는 export 둘을 낸다. React.lazy는 default가 필요해서 각각 감싼다.
-const EnrollButton = lazy(() => import('enrollmentMfe/EnrollButton').then((m) => ({ default: m.EnrollButton })));
-const EnrollmentStatusProvider = lazy(() =>
-  import('enrollmentMfe/EnrollButton').then((m) => ({ default: m.EnrollmentStatusProvider })),
-);
+type EnrollmentModule = typeof import('enrollmentMfe/EnrollButton');
 
 // 화면 이동은 react-router가 맡는다 (D-31).
 
@@ -163,6 +160,59 @@ function CourseListRoute() {
   );
 }
 
+// 신청 버튼 모듈(enrollment-mfe)은 한 번만 불러온다. 실패해도 상세(course-mfe)는 그대로 그린다 (NFR-07).
+// 업무 로직은 없고 조립만 한다. 불러온 모듈은 슬롯이 context로 받아 쓴다.
+const EnrollmentModuleContext = createContext<EnrollmentModule | null>(null);
+
+function EnrollmentGate({ onEnrolled, children }: { onEnrolled: () => void; children: ReactNode }) {
+  const [state, setState] = useState<{ status: 'loading' | 'failed' | 'ready'; mod?: EnrollmentModule }>({
+    status: 'loading',
+  });
+  useEffect(() => {
+    let cancelled = false;
+    import('enrollmentMfe/EnrollButton').then(
+      (mod) => !cancelled && setState({ status: 'ready', mod }),
+      (error) => {
+        console.error('신청 기능을 불러오지 못했습니다.', error);
+        if (!cancelled) setState({ status: 'failed' });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (state.status === 'loading') {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
+        <CircularProgress aria-label="불러오는 중" />
+      </Box>
+    );
+  }
+  if (state.status === 'failed' || !state.mod) {
+    return <EnrollmentModuleContext.Provider value={null}>{children}</EnrollmentModuleContext.Provider>;
+  }
+  const { EnrollmentStatusProvider } = state.mod;
+  return (
+    <EnrollmentModuleContext.Provider value={state.mod}>
+      <EnrollmentStatusProvider onEnrolled={onEnrolled}>{children}</EnrollmentStatusProvider>
+    </EnrollmentModuleContext.Provider>
+  );
+}
+
+function SessionAction(props: { sessionId: number; startDate: string; sessionStatus: string; courseStatus: string }) {
+  const mod = useContext(EnrollmentModuleContext);
+  if (!mod) {
+    return (
+      <Typography variant="caption" color="text.secondary">
+        신청 기능을 불러오지 못했습니다
+      </Typography>
+    );
+  }
+  const { EnrollButton } = mod;
+  return <EnrollButton {...props} />;
+}
+
 function CourseDetailRoute() {
   const { courseId } = useParams();
   const navigate = useNavigate();
@@ -176,14 +226,14 @@ function CourseDetailRoute() {
   // 신청 버튼은 enrollment/ 소관이라 슬롯으로 꽂는다. 내 신청 내역은 Provider가 한 번만 조회한다 (D-31).
   return (
     <Remote>
-      <EnrollmentStatusProvider onEnrolled={() => setReloadKey((k) => k + 1)}>
+      <EnrollmentGate onEnrolled={() => setReloadKey((k) => k + 1)}>
         <CourseDetailPage
           courseId={id}
           onBack={handleBack}
           reloadKey={reloadKey}
           renderSessionAction={(session, course) =>
             session.id === undefined ? null : (
-              <EnrollButton
+              <SessionAction
                 sessionId={session.id}
                 startDate={session.startDate ?? ''}
                 sessionStatus={session.status ?? ''}
@@ -192,7 +242,7 @@ function CourseDetailRoute() {
             )
           }
         />
-      </EnrollmentStatusProvider>
+      </EnrollmentGate>
     </Remote>
   );
 }
