@@ -49,3 +49,9 @@ ehthumbs.db
 .claude/settings.local.json
 .claude/launch.json
 .claude/worktrees/
+
+# ===== Deployed web files (scripts/deploy-frontend) =====
+run/
+
+# ===== self-hosted runner folder (credential files are created here) =====
+actions-runner/

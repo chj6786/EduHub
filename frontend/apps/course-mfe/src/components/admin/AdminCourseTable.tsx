@@ -11,7 +11,7 @@ import {
   TableRow,
 } from '@mui/material';
 import { useCourses } from '../../hooks/useCourses';
-import { StatusChip } from '../../shared/ui/StatusChip';
+import { StatusChip } from '@eduhub/ui';
 import { STATUS_LABELS, statusTone } from './statusLabels';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];

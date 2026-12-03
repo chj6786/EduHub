@@ -1,23 +1,28 @@
-import '@fontsource/gowun-batang/400.css';
-import '@fontsource/gowun-batang/700.css';
-import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
-import { CssBaseline, ThemeProvider } from '@mui/material';
-import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
-import App from './App';
-import { AuthProvider } from './auth/AuthContext';
-import { theme } from './theme';
+import { BrowserRouter, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import AdminCoursePage from './pages/admin/AdminCoursePage';
+import CourseDetailPage from './pages/CourseDetailPage';
+import CourseListPage from './pages/CourseListPage';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
-      <BrowserRouter>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
-      </BrowserRouter>
-    </ThemeProvider>
-  </StrictMode>,
+// 단독 실행용 개발 진입점. 테마·인증은 host(shell)의 몫이라 여기서는 만들지 않는다 (D-37).
+function ListRoute() {
+  const navigate = useNavigate();
+  return <CourseListPage onSelectCourse={(id) => navigate(`/courses/${id}`)} />;
+}
+
+function DetailRoute() {
+  const navigate = useNavigate();
+  const { courseId } = useParams();
+  return <CourseDetailPage courseId={Number(courseId)} onBack={() => navigate('/courses')} />;
+}
+
+createRoot(document.getElementById('root') as HTMLElement).render(
+  <BrowserRouter>
+    <Routes>
+      <Route path="/" element={<ListRoute />} />
+      <Route path="/courses" element={<ListRoute />} />
+      <Route path="/courses/:courseId" element={<DetailRoute />} />
+      <Route path="/admin" element={<AdminCoursePage />} />
+    </Routes>
+  </BrowserRouter>,
 );

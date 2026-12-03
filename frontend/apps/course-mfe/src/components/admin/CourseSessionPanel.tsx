@@ -4,12 +4,8 @@ import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useAdminCourseDetail } from '../../hooks/useAdminCourseDetail';
 import { useCourseAdminActions } from '../../hooks/useCourseAdminActions';
-import { EmptyState } from '../../shared/ui/EmptyState';
-import { SectionHeader } from '../../shared/ui/SectionHeader';
-import { SessionDateBlock } from '../../shared/ui/SessionDateBlock';
-import { StatusChip } from '../../shared/ui/StatusChip';
+import { EmptyState, SectionHeader, SessionDateBlock, StatusChip, ConfirmDialog } from '@eduhub/ui';
 import { STATUS_LABELS, statusTone } from './statusLabels';
-import ConfirmDialog from '../../shared/ConfirmDialog';
 import CourseFormDialog from './CourseFormDialog';
 import SessionFormDialog from './SessionFormDialog';
 
