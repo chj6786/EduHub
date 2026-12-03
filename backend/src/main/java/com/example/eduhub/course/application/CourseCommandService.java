@@ -1,6 +1,7 @@
 package com.example.eduhub.course.application;
 
-import com.example.eduhub.common.error.NotFoundException;
+import com.example.corp.common.error.BizException;
+import com.example.eduhub.common.error.GeneralErrorCode;
 import com.example.eduhub.course.domain.Course;
 import com.example.eduhub.course.domain.CourseRepository;
 import com.example.eduhub.course.domain.CourseSession;
@@ -128,14 +129,16 @@ public class CourseCommandService {
   private Course findCourseForUpdate(Long courseId) {
     return courseRepository
         .findByIdForUpdate(courseId)
-        .orElseThrow(() -> new NotFoundException("과정을 찾을 수 없습니다. id=" + courseId));
+        .orElseThrow(
+            () -> new BizException(GeneralErrorCode.NOT_FOUND, "과정을 찾을 수 없습니다. id=" + courseId));
   }
 
   /** 회차 행을 비관적 락으로 조회한다 (NFR-01, FR-04). */
   private CourseSession findSession(Long sessionId) {
     return courseSessionRepository
         .findByIdForUpdate(sessionId)
-        .orElseThrow(() -> new NotFoundException("회차를 찾을 수 없습니다. id=" + sessionId));
+        .orElseThrow(
+            () -> new BizException(GeneralErrorCode.NOT_FOUND, "회차를 찾을 수 없습니다. id=" + sessionId));
   }
 
   private static List<SessionResponse> toResponses(List<CourseSession> sessions) {

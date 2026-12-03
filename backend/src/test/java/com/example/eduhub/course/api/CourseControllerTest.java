@@ -10,9 +10,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.corp.common.error.BizException;
 import com.example.eduhub.auth.config.SecurityConfig;
 import com.example.eduhub.common.api.PageResponse;
-import com.example.eduhub.common.error.NotFoundException;
+import com.example.eduhub.common.error.GeneralErrorCode;
 import com.example.eduhub.common.error.SecurityErrorHandlers;
 import com.example.eduhub.course.application.CourseDetailResponse;
 import com.example.eduhub.course.application.CourseQueryService;
@@ -124,7 +125,7 @@ class CourseControllerTest {
   @Test
   void detail_unknownId_returns404() throws Exception {
     given(courseQueryService.getDetail(999L))
-        .willThrow(new NotFoundException("과정을 찾을 수 없습니다. id=999"));
+        .willThrow(new BizException(GeneralErrorCode.NOT_FOUND, "과정을 찾을 수 없습니다. id=999"));
 
     mockMvc
         .perform(get("/api/v1/courses/999"))

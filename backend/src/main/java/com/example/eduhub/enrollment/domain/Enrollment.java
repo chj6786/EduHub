@@ -1,6 +1,7 @@
 package com.example.eduhub.enrollment.domain;
 
-import com.example.eduhub.common.error.ConflictException;
+import com.example.corp.common.error.BizException;
+import com.example.eduhub.common.error.GeneralErrorCode;
 import com.example.eduhub.course.domain.CourseSession;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -64,19 +65,19 @@ public class Enrollment {
   /**
    * 취소할 수 있는 상태인지 확인한다. 상태는 바꾸지 않는다 (FR-06).
    *
-   * @throws ConflictException 이미 취소됐거나 수료한 신청이면 NOT_CANCELLABLE
+   * @throws BizException 이미 취소됐거나 수료한 신청이면 NOT_CANCELLABLE
    */
   public void ensureCancellable() {
     if (status != EnrollmentStatus.CONFIRMED && status != EnrollmentStatus.WAITING) {
-      throw new ConflictException(
-          "NOT_CANCELLABLE", "취소할 수 없는 신청입니다. id=" + id + ", status=" + status);
+      throw new BizException(
+          EnrollmentErrorCode.NOT_CANCELLABLE, "취소할 수 없는 신청입니다. id=" + id + ", status=" + status);
     }
   }
 
   /**
    * 신청을 취소하고 취소 전 상태를 돌려준다. 확정·대기 상태만 취소할 수 있다 (FR-06).
    *
-   * @throws ConflictException 이미 취소됐거나 수료한 신청이면 NOT_CANCELLABLE
+   * @throws BizException 이미 취소됐거나 수료한 신청이면 NOT_CANCELLABLE
    */
   public EnrollmentStatus cancel() {
     ensureCancellable();
@@ -88,7 +89,8 @@ public class Enrollment {
   /** 대기 신청을 확정으로 바꾼다. 대기 상태가 아니면 정합성 위반이다 (FR-06). */
   public void confirmFromWaiting() {
     if (status != EnrollmentStatus.WAITING) {
-      throw new IllegalStateException("대기 상태가 아닙니다. id=" + id + ", status=" + status);
+      throw new BizException(
+          GeneralErrorCode.INTERNAL_ERROR, "대기 상태가 아닙니다. id=" + id + ", status=" + status);
     }
     this.status = EnrollmentStatus.CONFIRMED;
   }
@@ -109,7 +111,8 @@ public class Enrollment {
       case CANCELLED:
         return Optional.of(CompletionFailure.NOT_ENROLLED);
       default:
-        throw new IllegalStateException("알 수 없는 상태입니다. id=" + id + ", status=" + status);
+        throw new BizException(
+            GeneralErrorCode.INTERNAL_ERROR, "알 수 없는 상태입니다. id=" + id + ", status=" + status);
     }
   }
 

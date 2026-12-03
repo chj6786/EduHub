@@ -1,6 +1,7 @@
 package com.example.eduhub.enrollment.application;
 
-import com.example.eduhub.common.error.NotFoundException;
+import com.example.corp.common.error.BizException;
+import com.example.eduhub.common.error.GeneralErrorCode;
 import com.example.eduhub.course.domain.CourseSession;
 import com.example.eduhub.course.domain.CourseSessionRepository;
 import com.example.eduhub.enrollment.domain.CompletionFailure;
@@ -41,7 +42,9 @@ public class RosterService {
     CourseSession session =
         courseSessionRepository
             .findById(sessionId)
-            .orElseThrow(() -> new NotFoundException("회차를 찾을 수 없습니다. id=" + sessionId));
+            .orElseThrow(
+                () ->
+                    new BizException(GeneralErrorCode.NOT_FOUND, "회차를 찾을 수 없습니다. id=" + sessionId));
     String courseTitle = session.getCourse().getTitle();
 
     List<RosterEntry> confirmed = new ArrayList<RosterEntry>();
@@ -72,7 +75,9 @@ public class RosterService {
     CourseSession session =
         courseSessionRepository
             .findByIdForUpdate(sessionId)
-            .orElseThrow(() -> new NotFoundException("회차를 찾을 수 없습니다. id=" + sessionId));
+            .orElseThrow(
+                () ->
+                    new BizException(GeneralErrorCode.NOT_FOUND, "회차를 찾을 수 없습니다. id=" + sessionId));
     // D-36: 회차 시작일·상태와 관계없이 확정자를 수료 처리한다.
 
     Set<Long> employeeIds = new LinkedHashSet<Long>(request.getEmployeeIds());
@@ -81,7 +86,8 @@ public class RosterService {
       // 유니크 인덱스(확정·대기·수료)로 직원당 행은 최대 1개다 (D-29). 중복이면 정합성 위반이므로 조용히 고르지 않고 드러낸다.
       Enrollment previous = byEmployee.put(enrollment.getEmployeeId(), enrollment);
       if (previous != null) {
-        throw new IllegalStateException(
+        throw new BizException(
+            GeneralErrorCode.INTERNAL_ERROR,
             "같은 회차에 직원의 자리 차지 신청이 둘 이상입니다. sessionId="
                 + sessionId
                 + ", employeeId="

@@ -10,15 +10,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.corp.common.error.BizException;
+import com.example.corp.common.error.ErrorCode;
 import com.example.eduhub.auth.config.SecurityConfig;
-import com.example.eduhub.common.error.ConflictException;
-import com.example.eduhub.common.error.NotFoundException;
+import com.example.eduhub.common.error.GeneralErrorCode;
 import com.example.eduhub.common.error.SecurityErrorHandlers;
+import com.example.eduhub.course.domain.CourseErrorCode;
 import com.example.eduhub.course.domain.CourseSessionStatus;
 import com.example.eduhub.enrollment.application.EnrollmentCommandService;
 import com.example.eduhub.enrollment.application.EnrollmentResponse;
 import com.example.eduhub.enrollment.application.MyEnrollmentQueryService;
 import com.example.eduhub.enrollment.application.MyEnrollmentResponse;
+import com.example.eduhub.enrollment.domain.EnrollmentErrorCode;
 import com.example.eduhub.enrollment.domain.EnrollmentStatus;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -121,7 +124,7 @@ class EnrollmentControllerTest {
   @Test
   void enroll_sessionNotFound_returns404() throws Exception {
     given(enrollmentCommandService.enroll(10L, 100L))
-        .willThrow(new NotFoundException("회차를 찾을 수 없습니다."));
+        .willThrow(new BizException(GeneralErrorCode.NOT_FOUND, "회차를 찾을 수 없습니다."));
 
     mockMvc
         .perform(post(URL).with(employee()))
@@ -207,7 +210,7 @@ class EnrollmentControllerTest {
   @Test
   void cancel_notFound_returns404() throws Exception {
     given(enrollmentCommandService.cancel(55L, 100L))
-        .willThrow(new NotFoundException("신청을 찾을 수 없습니다."));
+        .willThrow(new BizException(GeneralErrorCode.NOT_FOUND, "신청을 찾을 수 없습니다."));
 
     mockMvc
         .perform(post(CANCEL_URL).with(employee()))
@@ -220,7 +223,7 @@ class EnrollmentControllerTest {
     for (String code : new String[] {"NOT_CANCELLABLE", "SESSION_CLOSED", "SESSION_STARTED"}) {
       org.mockito.Mockito.reset(enrollmentCommandService);
       given(enrollmentCommandService.cancel(55L, 100L))
-          .willThrow(new ConflictException(code, "충돌"));
+          .willThrow(new BizException(errorCode(code), "충돌"));
 
       mockMvc
           .perform(post(CANCEL_URL).with(employee()))
@@ -332,11 +335,21 @@ class EnrollmentControllerTest {
   }
 
   private void assertConflict(String code) throws Exception {
-    given(enrollmentCommandService.enroll(10L, 100L)).willThrow(new ConflictException(code, "충돌"));
+    given(enrollmentCommandService.enroll(10L, 100L))
+        .willThrow(new BizException(errorCode(code), "충돌"));
 
     mockMvc
         .perform(post(URL).with(employee()))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value(code));
+  }
+
+  private static ErrorCode errorCode(String name) {
+    for (ErrorCode code : EnrollmentErrorCode.values()) {
+      if (code.name().equals(name)) {
+        return code;
+      }
+    }
+    return CourseErrorCode.valueOf(name);
   }
 }

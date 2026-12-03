@@ -11,15 +11,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.corp.common.error.BizException;
 import com.example.eduhub.auth.config.SecurityConfig;
-import com.example.eduhub.common.error.ConflictException;
-import com.example.eduhub.common.error.NotFoundException;
+import com.example.eduhub.common.error.GeneralErrorCode;
 import com.example.eduhub.common.error.SecurityErrorHandlers;
 import com.example.eduhub.course.application.CourseCommandService;
 import com.example.eduhub.course.application.CourseDetailResponse;
 import com.example.eduhub.course.application.CourseRequest;
 import com.example.eduhub.course.application.SessionRequest;
 import com.example.eduhub.course.application.SessionResponse;
+import com.example.eduhub.course.domain.CourseErrorCode;
 import com.example.eduhub.course.domain.CourseSessionStatus;
 import com.example.eduhub.course.domain.CourseStatus;
 import java.time.LocalDate;
@@ -153,7 +154,7 @@ class CourseAdminControllerTest {
   @Test
   void updateCourse_closed_returns409() throws Exception {
     given(courseCommandService.updateCourse(eq(1L), any(CourseRequest.class)))
-        .willThrow(new ConflictException("COURSE_CLOSED", "종료된 과정입니다. id=1"));
+        .willThrow(new BizException(CourseErrorCode.COURSE_CLOSED, "종료된 과정입니다. id=1"));
 
     mockMvc
         .perform(
@@ -169,7 +170,7 @@ class CourseAdminControllerTest {
   @Test
   void closeCourse_unknownId_returns404() throws Exception {
     given(courseCommandService.closeCourse(999L))
-        .willThrow(new NotFoundException("과정을 찾을 수 없습니다. id=999"));
+        .willThrow(new BizException(GeneralErrorCode.NOT_FOUND, "과정을 찾을 수 없습니다. id=999"));
 
     mockMvc
         .perform(post("/api/v1/admin/courses/999/close").with(admin()))
@@ -245,7 +246,7 @@ class CourseAdminControllerTest {
   @Test
   void createSession_closedCourse_returns409() throws Exception {
     given(courseCommandService.createSession(eq(1L), any(SessionRequest.class)))
-        .willThrow(new ConflictException("COURSE_CLOSED", "종료된 과정입니다. id=1"));
+        .willThrow(new BizException(CourseErrorCode.COURSE_CLOSED, "종료된 과정입니다. id=1"));
 
     mockMvc
         .perform(
@@ -260,7 +261,7 @@ class CourseAdminControllerTest {
   @Test
   void updateSession_closed_returns409() throws Exception {
     given(courseCommandService.updateSession(eq(10L), any(SessionRequest.class)))
-        .willThrow(new ConflictException("SESSION_CLOSED", "종료된 회차입니다. id=10"));
+        .willThrow(new BizException(CourseErrorCode.SESSION_CLOSED, "종료된 회차입니다. id=10"));
 
     mockMvc
         .perform(
@@ -275,7 +276,8 @@ class CourseAdminControllerTest {
   @Test
   void updateSession_startDateLocked_returns409() throws Exception {
     given(courseCommandService.updateSession(eq(10L), any(SessionRequest.class)))
-        .willThrow(new ConflictException("SESSION_START_DATE_LOCKED", "시작일을 바꿀 수 없습니다. id=10"));
+        .willThrow(
+            new BizException(CourseErrorCode.SESSION_START_DATE_LOCKED, "시작일을 바꿀 수 없습니다. id=10"));
 
     mockMvc
         .perform(

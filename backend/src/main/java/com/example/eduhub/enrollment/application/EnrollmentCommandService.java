@@ -1,11 +1,12 @@
 package com.example.eduhub.enrollment.application;
 
-import com.example.eduhub.common.error.ConflictException;
+import com.example.corp.common.error.BizException;
 import com.example.eduhub.common.error.ConstraintNames;
-import com.example.eduhub.common.error.NotFoundException;
+import com.example.eduhub.common.error.GeneralErrorCode;
 import com.example.eduhub.course.domain.CourseSession;
 import com.example.eduhub.course.domain.CourseSessionRepository;
 import com.example.eduhub.enrollment.domain.Enrollment;
+import com.example.eduhub.enrollment.domain.EnrollmentErrorCode;
 import com.example.eduhub.enrollment.domain.EnrollmentRepository;
 import com.example.eduhub.enrollment.domain.EnrollmentStatus;
 import java.time.Clock;
@@ -62,7 +63,9 @@ public class EnrollmentCommandService {
     CourseSession session =
         courseSessionRepository
             .findByIdForUpdate(sessionId)
-            .orElseThrow(() -> new NotFoundException("회차를 찾을 수 없습니다. id=" + sessionId));
+            .orElseThrow(
+                () ->
+                    new BizException(GeneralErrorCode.NOT_FOUND, "회차를 찾을 수 없습니다. id=" + sessionId));
     session.ensureEnrollable(LocalDate.now(clock));
 
     if (enrollmentRepository.existsBySessionIdAndEmployeeIdAndStatusIn(
@@ -110,14 +113,19 @@ public class EnrollmentCommandService {
         enrollmentRepository
             .findById(enrollmentId)
             .filter(e -> e.getEmployeeId().equals(employeeId))
-            .orElseThrow(() -> new NotFoundException("신청을 찾을 수 없습니다. id=" + enrollmentId));
+            .orElseThrow(
+                () ->
+                    new BizException(
+                        GeneralErrorCode.NOT_FOUND, "신청을 찾을 수 없습니다. id=" + enrollmentId));
 
     // 프록시의 id만 읽으므로 회차를 로딩하지 않는다.
     Long sessionId = enrollment.getSession().getId();
     CourseSession session =
         courseSessionRepository
             .findByIdForUpdate(sessionId)
-            .orElseThrow(() -> new NotFoundException("회차를 찾을 수 없습니다. id=" + sessionId));
+            .orElseThrow(
+                () ->
+                    new BizException(GeneralErrorCode.NOT_FOUND, "회차를 찾을 수 없습니다. id=" + sessionId));
 
     // 락 대기 중에 다른 트랜잭션이 이 신청을 취소·승급했을 수 있으므로 DB에서 다시 읽는다.
     // 전제: 이 메서드보다 앞서 같은 트랜잭션에서 회차 엔티티를 로딩하면 락 이전 값이 남는다 — 회차는 findByIdForUpdate로 처음 로딩해야 한다.
@@ -139,8 +147,9 @@ public class EnrollmentCommandService {
     return ACTIVE_UNIQUE_CONSTRAINT.equalsIgnoreCase(ConstraintNames.of(e));
   }
 
-  private static ConflictException alreadyEnrolled(Long sessionId, Long employeeId) {
-    return new ConflictException(
-        "ALREADY_ENROLLED", "이미 신청한 회차입니다. sessionId=" + sessionId + ", employeeId=" + employeeId);
+  private static BizException alreadyEnrolled(Long sessionId, Long employeeId) {
+    return new BizException(
+        EnrollmentErrorCode.ALREADY_ENROLLED,
+        "이미 신청한 회차입니다. sessionId=" + sessionId + ", employeeId=" + employeeId);
   }
 }

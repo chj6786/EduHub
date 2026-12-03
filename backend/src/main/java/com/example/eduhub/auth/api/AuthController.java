@@ -1,6 +1,6 @@
 package com.example.eduhub.auth.api;
 
-import com.example.eduhub.auth.CurrentUser;
+import com.example.corp.common.auth.CurrentUser;
 import com.example.eduhub.auth.application.AuthService;
 import com.example.eduhub.auth.application.LoginRequest;
 import com.example.eduhub.auth.application.LoginResponse;
@@ -12,8 +12,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import javax.validation.Valid;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -54,7 +52,7 @@ public class AuthController {
       description = "토큰이 없거나 유효하지 않음 (UNAUTHORIZED)",
       content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
   @GetMapping("/me")
-  public UserResponse me(@AuthenticationPrincipal Jwt jwt) {
-    return authService.me(CurrentUser.from(jwt).id());
+  public UserResponse me(CurrentUser user) {
+    return authService.me(user.employeeId());
   }
 }

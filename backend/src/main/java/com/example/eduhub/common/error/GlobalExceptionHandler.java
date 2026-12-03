@@ -1,12 +1,18 @@
 package com.example.eduhub.common.error;
 
+import com.example.corp.common.error.BizException;
+import com.example.corp.common.error.CommonErrorCode;
+import com.example.corp.common.error.ErrorCode;
 import java.util.List;
 import java.util.stream.Collectors;
 import javax.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
@@ -17,27 +23,26 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 /** 예외를 공통 ErrorResponse로 바꾼다. 도메인 패키지를 참조하지 않는다. */
 @RestControllerAdvice
+@Order(Ordered.HIGHEST_PRECEDENCE)
 public class GlobalExceptionHandler {
 
   private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-  @ExceptionHandler(NotFoundException.class)
-  @ResponseStatus(HttpStatus.NOT_FOUND)
-  public ErrorResponse handleNotFound(NotFoundException e) {
-    return new ErrorResponse("NOT_FOUND", e.getMessage());
-  }
-
-  @ExceptionHandler(ConflictException.class)
-  @ResponseStatus(HttpStatus.CONFLICT)
-  public ErrorResponse handleConflict(ConflictException e) {
-    return new ErrorResponse(e.getCode(), e.getMessage());
-  }
-
-  /** NFR-03: 로그인 실패, 토큰 사용자 없음. */
-  @ExceptionHandler(UnauthorizedException.class)
-  @ResponseStatus(HttpStatus.UNAUTHORIZED)
-  public ErrorResponse handleUnauthorized(UnauthorizedException e) {
-    return new ErrorResponse(e.getCode(), e.getMessage());
+  /**
+   * OPS-07: 업무 예외. 응답 형식은 기존 ErrorResponse를 유지한다(code는 enum 상수 이름). corp-common의
+   * CorpExceptionHandler보다 먼저 적용되도록 HIGHEST_PRECEDENCE를 둔다. 5xx는 메시지·스택을 응답에 노출하지 않고 로그에만 남긴다.
+   */
+  @ExceptionHandler(BizException.class)
+  public ResponseEntity<ErrorResponse> handleBiz(BizException e) {
+    ErrorCode code = e.code();
+    if (code.status().is5xxServerError()) {
+      log.error("내부 상태 오류", e);
+      return ResponseEntity.status(code.status())
+          .body(new ErrorResponse(code.name(), code.message()));
+    }
+    // corp-common의 인증 실패(토큰 형식 오류 등)는 기존 401 code(UNAUTHORIZED)로 내보낸다. 프론트가 이 문자열에 의존한다.
+    String name = code == CommonErrorCode.COMMON_UNAUTHORIZED ? "UNAUTHORIZED" : code.name();
+    return ResponseEntity.status(code.status()).body(new ErrorResponse(name, e.getMessage()));
   }
 
   /** @Valid 요청 본문 검증 실패. 필드별 메시지를 함께 돌려준다. */

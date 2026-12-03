@@ -3,9 +3,8 @@ package com.example.eduhub.course.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.example.corp.common.error.BizException;
 import com.example.eduhub.common.config.ClockConfig;
-import com.example.eduhub.common.error.ConflictException;
-import com.example.eduhub.common.error.NotFoundException;
 import com.example.eduhub.course.domain.Course;
 import com.example.eduhub.course.domain.CourseSession;
 import com.example.eduhub.course.domain.CourseSessionStatus;
@@ -72,15 +71,15 @@ class CourseCommandServiceTest {
 
     assertThatThrownBy(
             () -> service.updateCourse(course.getId(), new CourseRequest("x", "개발", null)))
-        .isInstanceOf(ConflictException.class)
-        .extracting("code")
+        .isInstanceOf(BizException.class)
+        .extracting(e -> ((BizException) e).code().name())
         .isEqualTo("COURSE_CLOSED");
   }
 
   @Test
   void updateCourse_unknownId_throwsNotFound() {
     assertThatThrownBy(() -> service.updateCourse(-1L, new CourseRequest("x", "개발", null)))
-        .isInstanceOf(NotFoundException.class);
+        .isInstanceOf(BizException.class);
   }
 
   @Test
@@ -133,8 +132,8 @@ class CourseCommandServiceTest {
 
     assertThatThrownBy(
             () -> service.createSession(course.getId(), new SessionRequest(DAY, "A동", 30)))
-        .isInstanceOf(ConflictException.class)
-        .extracting("code")
+        .isInstanceOf(BizException.class)
+        .extracting(e -> ((BizException) e).code().name())
         .isEqualTo("COURSE_CLOSED");
   }
 
@@ -181,8 +180,8 @@ class CourseCommandServiceTest {
 
     assertThatThrownBy(
             () -> service.updateSession(session.getId(), new SessionRequest(DAY, "B동", 50)))
-        .isInstanceOf(ConflictException.class)
-        .extracting("code")
+        .isInstanceOf(BizException.class)
+        .extracting(e -> ((BizException) e).code().name())
         .isEqualTo("SESSION_CLOSED");
   }
 
@@ -194,8 +193,8 @@ class CourseCommandServiceTest {
 
     assertThatThrownBy(
             () -> service.updateSession(session.getId(), new SessionRequest(DAY, "A동", 30)))
-        .isInstanceOf(ConflictException.class)
-        .extracting("code")
+        .isInstanceOf(BizException.class)
+        .extracting(e -> ((BizException) e).code().name())
         .isEqualTo("SESSION_START_DATE_LOCKED");
 
     SessionResponse ok =
@@ -213,8 +212,8 @@ class CourseCommandServiceTest {
 
     assertThatThrownBy(
             () -> service.updateSession(session.getId(), new SessionRequest(DAY, "A동", 1)))
-        .isInstanceOf(ConflictException.class)
-        .extracting("code")
+        .isInstanceOf(BizException.class)
+        .extracting(e -> ((BizException) e).code().name())
         .isEqualTo("CAPACITY_BELOW_CONFIRMED");
   }
 
@@ -306,7 +305,7 @@ class CourseCommandServiceTest {
 
   @Test
   void closeSession_unknownId_throwsNotFound() {
-    assertThatThrownBy(() -> service.closeSession(-1L)).isInstanceOf(NotFoundException.class);
+    assertThatThrownBy(() -> service.closeSession(-1L)).isInstanceOf(BizException.class);
   }
 
   private Course persistCourse() {

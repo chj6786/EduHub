@@ -1,6 +1,6 @@
 package com.example.eduhub.enrollment.api;
 
-import com.example.eduhub.auth.CurrentUser;
+import com.example.corp.common.auth.CurrentUser;
 import com.example.eduhub.common.error.ErrorResponse;
 import com.example.eduhub.enrollment.application.EnrollmentCommandService;
 import com.example.eduhub.enrollment.application.EnrollmentResponse;
@@ -16,8 +16,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.net.URI;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -66,9 +64,8 @@ public class EnrollmentController {
               + "ALREADY_ENROLLED: 이미 신청(확정 또는 대기)함)",
       content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
   @PostMapping("/api/v1/sessions/{sessionId}/enrollments")
-  public ResponseEntity<EnrollmentResponse> enroll(
-      @PathVariable Long sessionId, @AuthenticationPrincipal Jwt jwt) {
-    Long employeeId = CurrentUser.from(jwt).id();
+  public ResponseEntity<EnrollmentResponse> enroll(@PathVariable Long sessionId, CurrentUser user) {
+    Long employeeId = user.employeeId();
     EnrollmentResponse created = enrollmentCommandService.enroll(sessionId, employeeId);
     return ResponseEntity.created(URI.create("/api/v1/enrollments/" + created.getId()))
         .body(created);
@@ -95,9 +92,8 @@ public class EnrollmentController {
               + "SESSION_STARTED: 이미 시작했거나 오늘 시작하는 회차)",
       content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
   @PostMapping("/api/v1/enrollments/{enrollmentId}/cancel")
-  public EnrollmentResponse cancel(
-      @PathVariable Long enrollmentId, @AuthenticationPrincipal Jwt jwt) {
-    return enrollmentCommandService.cancel(enrollmentId, CurrentUser.from(jwt).id());
+  public EnrollmentResponse cancel(@PathVariable Long enrollmentId, CurrentUser user) {
+    return enrollmentCommandService.cancel(enrollmentId, user.employeeId());
   }
 
   /** FR-07, D-12, D-13: 내 신청 내역. 직원 ID는 토큰 sub에서 꺼낸다. */
@@ -116,7 +112,7 @@ public class EnrollmentController {
       @Parameter(description = "신청 상태 필터(CONFIRMED, WAITING, CANCELLED, COMPLETED). 생략하면 전체")
           @RequestParam(required = false)
           EnrollmentStatus status,
-      @AuthenticationPrincipal Jwt jwt) {
-    return myEnrollmentQueryService.find(CurrentUser.from(jwt).id(), status);
+      CurrentUser user) {
+    return myEnrollmentQueryService.find(user.employeeId(), status);
   }
 }

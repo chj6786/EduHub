@@ -3,7 +3,7 @@ package com.example.eduhub.enrollment.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.example.eduhub.common.error.ConflictException;
+import com.example.corp.common.error.BizException;
 import com.example.eduhub.course.domain.Course;
 import com.example.eduhub.course.domain.CourseSession;
 import java.time.LocalDate;
@@ -57,8 +57,8 @@ class EnrollmentTest {
     e.cancel();
 
     assertThatThrownBy(e::cancel)
-        .isInstanceOf(ConflictException.class)
-        .extracting("code")
+        .isInstanceOf(BizException.class)
+        .extracting(ex -> ((BizException) ex).code().name())
         .isEqualTo("NOT_CANCELLABLE");
   }
 
@@ -68,8 +68,8 @@ class EnrollmentTest {
     ReflectionTestUtils.setField(e, "status", EnrollmentStatus.COMPLETED);
 
     assertThatThrownBy(e::cancel)
-        .isInstanceOf(ConflictException.class)
-        .extracting("code")
+        .isInstanceOf(BizException.class)
+        .extracting(ex -> ((BizException) ex).code().name())
         .isEqualTo("NOT_CANCELLABLE");
     assertThat(e.getStatus()).isEqualTo(EnrollmentStatus.COMPLETED);
   }
@@ -94,12 +94,12 @@ class EnrollmentTest {
     ReflectionTestUtils.setField(completed, "status", EnrollmentStatus.COMPLETED);
 
     assertThatThrownBy(cancelled::ensureCancellable)
-        .isInstanceOf(ConflictException.class)
-        .extracting("code")
+        .isInstanceOf(BizException.class)
+        .extracting(ex -> ((BizException) ex).code().name())
         .isEqualTo("NOT_CANCELLABLE");
     assertThatThrownBy(completed::ensureCancellable)
-        .isInstanceOf(ConflictException.class)
-        .extracting("code")
+        .isInstanceOf(BizException.class)
+        .extracting(ex -> ((BizException) ex).code().name())
         .isEqualTo("NOT_CANCELLABLE");
     assertThat(cancelled.getStatus()).isEqualTo(EnrollmentStatus.CANCELLED);
     assertThat(completed.getStatus()).isEqualTo(EnrollmentStatus.COMPLETED);
@@ -115,10 +115,13 @@ class EnrollmentTest {
   }
 
   @Test
-  void confirmFromWaiting_notWaiting_throwsIllegalState() {
+  void confirmFromWaiting_notWaiting_throwsInternalError() {
     Enrollment e = Enrollment.confirmed(session, 100L, NOW);
 
-    assertThatThrownBy(e::confirmFromWaiting).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(e::confirmFromWaiting)
+        .isInstanceOf(BizException.class)
+        .extracting(x -> ((BizException) x).code().name())
+        .isEqualTo("INTERNAL_ERROR");
   }
 
   /** FR-08: 확정만 수료로 바뀐다. */

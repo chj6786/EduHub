@@ -1,6 +1,7 @@
 package com.example.eduhub.enrollment.application;
 
-import com.example.eduhub.common.error.NotFoundException;
+import com.example.corp.common.error.BizException;
+import com.example.eduhub.common.error.GeneralErrorCode;
 import com.example.eduhub.course.domain.CourseSession;
 import com.example.eduhub.course.domain.CourseSessionRepository;
 import com.example.eduhub.course.domain.SessionCapacityIncreasedEvent;
@@ -37,7 +38,10 @@ public class WaitlistPromotionListener {
     CourseSession session =
         courseSessionRepository
             .findByIdForUpdate(event.getSessionId())
-            .orElseThrow(() -> new NotFoundException("회차를 찾을 수 없습니다. id=" + event.getSessionId()));
+            .orElseThrow(
+                () ->
+                    new BizException(
+                        GeneralErrorCode.NOT_FOUND, "회차를 찾을 수 없습니다. id=" + event.getSessionId()));
     waitlistPromotion.fill(session);
   }
 }

@@ -7,7 +7,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.example.eduhub.common.error.ConflictException;
+import com.example.corp.common.error.BizException;
 import com.example.eduhub.course.domain.Course;
 import com.example.eduhub.course.domain.CourseSession;
 import com.example.eduhub.course.domain.CourseSessionRepository;
@@ -43,8 +43,8 @@ class EnrollmentCommandServiceConstraintTest {
     stubViolation("UX_ENROLLMENT_SESSION_EMPLOYEE_ACTIVE");
 
     assertThatThrownBy(() -> service.enroll(1L, 100L))
-        .isInstanceOf(ConflictException.class)
-        .extracting("code")
+        .isInstanceOf(BizException.class)
+        .extracting(e -> ((BizException) e).code().name())
         .isEqualTo("ALREADY_ENROLLED");
   }
 
@@ -54,7 +54,7 @@ class EnrollmentCommandServiceConstraintTest {
 
     assertThatThrownBy(() -> service.enroll(1L, 100L))
         .isInstanceOf(DataIntegrityViolationException.class)
-        .isNotInstanceOf(ConflictException.class);
+        .isNotInstanceOf(BizException.class);
   }
 
   @Test
@@ -67,8 +67,8 @@ class EnrollmentCommandServiceConstraintTest {
                     "위반", new SQLException("dup"), "ux_enrollment_session_employee_active"))));
 
     assertThatThrownBy(() -> service.enroll(1L, 100L))
-        .isInstanceOf(ConflictException.class)
-        .extracting("code")
+        .isInstanceOf(BizException.class)
+        .extracting(e -> ((BizException) e).code().name())
         .isEqualTo("ALREADY_ENROLLED");
   }
 

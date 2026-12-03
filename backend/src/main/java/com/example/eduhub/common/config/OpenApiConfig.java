@@ -1,5 +1,6 @@
 package com.example.eduhub.common.config;
 
+import com.example.corp.common.auth.CurrentUser;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
@@ -20,6 +21,8 @@ public class OpenApiConfig {
   static {
     // NFR-04: 인증 주체(Jwt)는 Authorization 헤더에서 오므로 요청 파라미터로 노출하지 않는다.
     SpringDocUtils.getConfig().addAnnotationsToIgnore(AuthenticationPrincipal.class);
+    // OPS-07: CurrentUser는 corp-common 리졸버가 채우므로 요청 파라미터로 노출하지 않는다.
+    SpringDocUtils.getConfig().addRequestWrapperToIgnore(CurrentUser.class);
   }
 
   /** 공개 API는 문서상 bearer 요구를 뺀다. 이 목록은 SecurityConfig의 permitAll과 같아야 한다 (NFR-04, D-11). */

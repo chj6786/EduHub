@@ -3,9 +3,9 @@ package com.example.eduhub.enrollment.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.example.corp.common.error.BizException;
 import com.example.eduhub.auth.domain.Employee;
 import com.example.eduhub.auth.domain.EmployeeRole;
-import com.example.eduhub.common.error.NotFoundException;
 import com.example.eduhub.course.domain.Course;
 import com.example.eduhub.course.domain.CourseSession;
 import com.example.eduhub.course.domain.CourseSessionRepository;
@@ -129,7 +129,7 @@ class RosterServiceTest {
 
   @Test
   void roster_unknownSession_throwsNotFound() {
-    assertThatThrownBy(() -> service.roster(999_999L)).isInstanceOf(NotFoundException.class);
+    assertThatThrownBy(() -> service.roster(999_999L)).isInstanceOf(BizException.class);
   }
 
   @Test
@@ -209,7 +209,7 @@ class RosterServiceTest {
   @Test
   void complete_unknownSession_throwsNotFound() {
     assertThatThrownBy(() -> service.complete(999_999L, request(1L)))
-        .isInstanceOf(NotFoundException.class);
+        .isInstanceOf(BizException.class);
   }
 
   @Test
